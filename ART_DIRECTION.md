@@ -73,6 +73,8 @@ Site en ligne, qualité haute, 1920 × 1080, NVIDIA RTX 4060 Ti, navigateur int�
 | Sous le pont | 1,4 ms (1,6) | 1,7 ms (2,0) | 33 → 36 | 254 000 → 339 000 |
 | Plateforme | 1,3 ms (1,5) | 1,6 ms (1,8) | 30 → 33 | 254 000 → 338 000 |
 
+Après l'ajout des dix agents, des armes et des pouvoirs (même machine, mêmes réglages) : 2,5 ms de médiane face à un adversaire (95e centile 3,8), 4,5 ms avec la Fenêtre d'Iris ouverte (95e centile 5,3, pire image 7,5), car la scène est alors dessinée deux fois.
+
 Aucune mesure n'existe encore sur une carte graphique plus faible.
 
 ## Écarts avec les planches
