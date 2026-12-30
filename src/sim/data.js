@@ -2,26 +2,24 @@
 export const VERSION = 1;
 export const VIE = { pv: 100, bouclier: 100, fleurPv: 25, pierreBouclier: 25, ramassageS: 1.5, repousseS: 18, petaleUltPv: 15 };
 export const MOUV = {
-  rayonM: .35, hautDebout: 1.8, hautAccroupi: 1.15, marcheEscalier: .45, vitesseMax: 14.5, bonusCourseMax: 1.4,
-  // sol : accélérations en m/s²
-  marche: 4.8, sprint: 7.5, accroupi: 2.6, accelSol: 75, freinExces: 13, solGraceS: .05,
+  rayonM: .35, hautDebout: 1.8, hautAccroupi: 1.15, marcheEscalier: .46, vitesseMax: 19, bonusCourseMax: 1.4,
+  // sol : la course démarre à la marche et atteint le sprint en monteeSprintS
+  marche: 4.5, sprint: 7.4, cote: 4.9, accroupi: 2.4, vise: 3.2, accel: 9.5, friction: 7.5, arret: 2.2, monteeSprintS: .38, graceSolS: .07,
   // saut et chute
-  gravite: 20, saut: 7.07, chuteMax: 38, tamponSautS: .12, coyoteS: .1, chuteLourdeM: 3, receptionS: .3, receptionFacteur: .65,
-  // air : virage en rad/s, tap-strafe = fenêtre de virage serré à chaque changement net de direction
-  airAccel: 38, airCap: 1.25, airVirage: 2, tapS: .1, tapVirage: 6.5, tapDelaiS: .4,
-  // glissade : impulsion au départ, puis recharge ; sans impulsion pendant la recharge
-  glisseMin: 5.8, glisseBoost: 9.4, glisseGainMax: 2.6, glisseMaxS: .95, glisseDelaiS: 1.6, glisseFin: 3.2, glisseFrein: 2, glisseVirage: 1.3, glissePente: 15, glisseDescenteMax: 12.5,
-  // rebond mural : tampon = appui avant le contact, coyote = appui après l'avoir quitté
-  murPorteeM: .14, murHautMinM: .6, murTamponS: .15, murCoyoteS: .15, murAttenteS: .08, murPousse: 5.8, murSaut: 6.8, murRend: .3, murDirige: 1.8, murBloqueS: .12, murMax: 3, murBaisse: .82,
-  // franchissement et super glide (fenêtres avant et après la fin du geste)
-  franchMinM: .5, franchMaxM: 1.6, franchS: .35, franchSortie: 6, superGlideFenetreS: .05, superGlideApresS: .034, superGlideEcartS: .034, superGlideVitesse: 12.2, superGlideSaut: 3.4,
+  gravite: 19.5, saut: 7.15, chuteMax: 38, tamponSautS: .11, coyoteS: .1, chuteLourdeV: 13,
+  // air : petit plafond d'accélération, décalage latéral, virage de l'élan au changement de touche
+  airCap: 1.15, airAccel: 42, airVirage: .5, airVirageS: .45, airCote: 3.4, airCoteAccel: 13,
+  // glissade
+  glisseMin: 5.4, glisseElan: 2.7, glisseMaxElan: 10.6, glisseRechargeS: 2, glisseFrein: 3.1, glisseFin: 3, glisseDirige: 5.5, glisseParfaite: 2.6, parfaitS: .22,
+  // murs : rebond, escalade puis accroche, rebord
+  murPousse: 5.4, murHaut: 6.5, murCoyoteS: .16, murAttenteS: .12, murPerte: .84, grimpeV: 4.3, grimpeS: .85, accrocheS: .9, rebordMin: .3, rebordMax: 2.15,
 };
 export const ARMES = {
-  Fusil: { nom: 'Fusil', type: 'principale', degats: 20, cadence: 600, chargeur: 30, reserve: 120, rechargeS: 2.1, auto: true, tete: 1.5, porteeM: 120, dispHanche: 1.5, dispVise: .22, dispMouv: 1.1, recul: .42, chute: [30, 65, .7], zoom: 1.35, sortieS: .35 },
+  Fusil: { nom: 'Fusil', type: 'principale', degats: 20, cadence: 600, chargeur: 30, reserve: 120, rechargeS: 2.1, auto: true, tete: 1.5, porteeM: 120, dispHanche: .9, dispVise: .05, dispMouv: .6, recul: .42, chute: [30, 65, .7], zoom: 1.35, sortieS: .35 },
   Pompe: { nom: 'Fusil à pompe', type: 'principale', degats: 12, plombs: 8, cadence: 75, chargeur: 6, reserve: 30, rechargeS: .55, parCartouche: true, tete: 1, porteeM: 45, dispHanche: 3.4, dispVise: 2.5, dispMouv: .5, recul: 2.6, chute: [8, 25, .25], zoom: 1.15, sortieS: .4 },
   Sniper: { nom: 'Sniper', type: 'principale', degats: 105, cadence: 45, chargeur: 5, reserve: 25, rechargeS: 2.8, tete: 2, porteeM: 220, dispHanche: 5, dispVise: .02, dispMouv: 1.6, recul: 3.4, chute: null, zoom: 4, lunette: true, sortieS: .5 },
   Pistolet: { nom: 'Pistolet', type: 'secondaire', degats: 26, cadence: 300, chargeur: 12, reserve: 60, rechargeS: 1.4, tete: 1.5, porteeM: 80, dispHanche: 1.1, dispVise: .3, dispMouv: .8, recul: .9, chute: [18, 40, .6], zoom: 1.25, sortieS: .22 },
-  Couteaux: { nom: 'Couteau', type: 'melee', degats: 100, dos: 200, poing: 30, cadence: 100, porteeM: 1.8, zoom: 1, sortieS: .2 },
+  Couteaux: { nom: 'Couteau', type: 'melee', degats: 70, lourdDegats: 150, dosFois: 2, poing: 30, cadence: 130, rapide: { dureeS: .46, toucheS: .13 }, lourd: { dureeS: .95, toucheS: .43 }, porteeM: 2.15, vitesse: 1.17, zoom: 1, sortieS: .37 },
 };
 export const PRINCIPALES = ['Fusil', 'Pompe', 'Sniper'];
 export const SKINS = {

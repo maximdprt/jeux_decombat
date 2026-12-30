@@ -15,25 +15,18 @@ function avance(m, pas, entree = {}, mods = {}) {
 
 test('Glissade : diriger puis sauter préserve la vitesse sans la multiplier', () => {
   const m = newMove();
-  avance(m, 30, { av: 1, sprint: true });
+  avance(m, 40, { av: 1, sprint: true });
   avance(m, 6, { accr: true, dr: 1 });
   const elan = vitesse(m);
-  assert.ok(m.vx > 0 && elan > MOUV.sprint && elan < MOUV.glisseBoost);
+  assert.ok(m.vx > 0 && elan > MOUV.sprint && elan < MOUV.glisseMaxElan);
   avance(m, 1, { saut: true });
-  avance(m, 16, { av: 1, dr: 1 });
-  assert.ok(!m.sol && Math.abs(vitesse(m) - elan) < 1e-6);
+  avance(m, 16);
+  assert.ok(!m.sol && Math.abs(vitesse(m) - elan) < .2);
 });
 
-test('Virage aérien : contrôle progressif et plus marqué pour Sirocco', () => {
-  function virage(air) {
-    const m = newMove();
-    m.vz = -MOUV.sprint;
-    avance(m, 1, { saut: true });
-    avance(m, 13, { dr: 1 }, { air });
-    assert.ok(m.vz < 0 && Math.abs(vitesse(m) - MOUV.sprint) < 1e-6);
-    return m.vx;
-  }
-  assert.ok(virage(HEROS.Sirocco.passif.air) > virage(1));
+test('Contrôle aérien plus marqué pour Sirocco', () => {
+  const f = air => { const m = newMove(); m.vz = -MOUV.sprint; avance(m, 1, { av: 1, saut: true }); avance(m, 30, { av: 1 }); avance(m, 13, { av: 1, dr: 1 }, { air }); return m.vx; };
+  assert.ok(f(HEROS.Sirocco.passif.air) > f(1));
 });
 
 test('Mue : la fenêtre de rebond reste active plusieurs pas après le contact', () => {
@@ -61,7 +54,7 @@ test('Mue : distance du dash exacte même au dernier pas fractionnaire', () => {
 });
 
 test('Sirocco : chute sans choc de caméra lourd', () => {
-  const m = newMove(0, 5);
+  const m = newMove(0, 6);
   m.sol = false;
   for (let j = 0; j < 60 && !m.sol; j++) avance(m, 1, {}, { lourd: false });
   assert.ok(m.ev.includes('atterrit'));

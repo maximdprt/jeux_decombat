@@ -10,16 +10,20 @@ FPS en équipe dans le navigateur : mouvements rapides, pouvoirs de personnages,
 
 | Action | AZERTY | QWERTY |
 |---|---|---|
-| Bouger, sprinter | ZQSD, Maj | WASD, Maj |
-| Sauter, rebondir, franchir | Espace | Espace |
-| S'accroupir, glisser | Ctrl ou C | C (Ctrl + W ferme l'onglet) |
+| Bouger (la course est automatique), marcher | ZQSD, Maj | WASD, Maj |
+| Sauter, repousser un mur | Espace | Espace |
+| Grimper et s'accrocher, lâcher | Z contre un mur, S | W contre un mur, S |
+| Glisser en courant, s'accroupir à l'arrêt, se relever | Ctrl ou C (une pression) | C (Ctrl + W ferme l'onglet) |
+| Couteau : coup rapide, coup lourd | Clic gauche, clic droit | idem |
 | Tactique, ultime | A, X | Q, X |
 | Ramasser, poser, désamorcer | E | E |
-| Coup rapide, recharger | F, R | F, R |
+| Inspecter, coup de poing, recharger | F, V, R | F, V, R |
 | Armes | 1, 2, 3 ou molette | idem |
 | Changer de personnage, scores | B, Tab | B, Tab |
 
-Tout est modifiable dans Options. Super glide : saut et accroupi en même temps, dans les 0,05 s de la fin d'un franchissement.
+Tout est modifiable dans Options. Glissade parfaite : accroupi dans les 0,22 s autour de la fin d'un rebord. On court plus vite au couteau.
+
+Les mouvements, la tenue des armes et les gestes au couteau reprennent les règles et les réglages du prototype REYN de Celestin (reyn-celestin.vercel.app).
 
 ## Lancer le projet
 
@@ -28,7 +32,7 @@ Node 22 :
 ```bash
 npm install
 npm run dev      # http://localhost:5173, avec les API de mise en relation
-npm test         # 38 essais des règles
+npm test         # 69 essais des règles
 npm run build    # version de production dans dist/
 ```
 
