@@ -45,7 +45,36 @@ export class Monde {
     const ch = chevron(), co = chevron('#e8701a', 2), ba = bande(); for (const q of [1, -1]) { this.decal(ch, q * 15.5, .015, 0, 2.6, 2.6, q > 0 ? Math.PI / 2 : -Math.PI / 2); this.decal(ch, q * -23, .015, q * 9, 2.2, 2.2, q > 0 ? -Math.PI / 2 : Math.PI / 2); this.decal(ch, 0, .015, q * 13.8, 2.4, 2.4, q > 0 ? 0 : Math.PI); this.decal(co, 0, 1.02, q * 5.515, 1.7, 1.7, q > 0 ? 0 : Math.PI, 0); for (let i = 0; i < 6; i++) { this.decal(ba, -27 + i * 11, 1.7, q * 22.485, 3, 3.3, q > 0 ? Math.PI : 0, 0); } for (let i = 0; i < 4; i++) this.decal(ba, q * 32.485, 1.7, -15 + i * 10, 3, 3.3, q > 0 ? -Math.PI / 2 : Math.PI / 2, 0); }
     for (const b of this.carte.boites) { const w = b.x1 - b.x0, d = b.z1 - b.z0, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2; if (b.m === 'bloc' || b.m === 'tour' || (b.m === 'mur' && b.y1 < 3.3)) { for (const [x, z, l, r] of [[b.x0 + .012 - .025, cz, d, -Math.PI / 2], [b.x1 + .013, cz, d, Math.PI / 2], [cx, b.z0 - .013, w, Math.PI], [cx, b.z1 + .013, w, 0]]) if (l > .9 && Math.abs(cx) > .1) { const h = Math.min(b.y1 - b.y0, 3); this.decal(ba, x, b.y0 + h / 2, z, Math.min(l * .9, h), h * .96, r, 0); } } if (b.m === 'tour' || (b.m === 'bloc' && b.y1 > 2.2 && w > 4)) for (const [x, z, a, c] of [[b.x0, cz, .05, d], [b.x1, cz, .05, d]]) { for (const y of [.5, .95]) { const g = new THREE.BoxGeometry(a, .05, c); g.translate(x, b.y1 + y, z); } } }
     this.finir(); }
-  finir() { for (const [k, g] of Object.entries(this.L)) if (this.M[k]) this.mesh(g.filter(Boolean), this.M[k], { c: !['asphalte', 'tapis', 'led', 'ledc', 'verre'].includes(k), r: !['led', 'ledc', 'verre'].includes(k) }); const n = this.q.lum ?? 6; this.lum.sort((a, b) => Math.hypot(a[0], a[2]) - Math.hypot(b[0], b[2])); for (const [x, y, z, c] of this.lum.slice(0, n)) { const l = new THREE.PointLight(c, 26, 15, 1.8); l.position.set(x, y, z); this.scene.add(l); (this.pl ||= []).push(l); } }
+  // Les renforts sont regroupés par matériau avec les volumes existants.
+  renforts() {
+    const bar = (mat, x, y, z, w, h, d) => {
+      const geo = new THREE.BoxGeometry(w,h,d);
+      geo.translate(x,y,z);
+      (this.L[mat] ||= []).push(nu(geo));
+    };
+    const zone = this.carte.id === 'zone';
+    for (const b of this.carte.boites) {
+      if (!['mur','bloc','jardin','tour'].includes(b.m)) continue;
+      const w = b.x1-b.x0, d=b.z1-b.z0, h=b.y1-b.y0;
+      if (Math.min(w,d)<.45 || Math.max(w,d)>16 || h<.7 || h>5) continue;
+      const x=(b.x0+b.x1)/2, z=(b.z0+b.z1)/2;
+      bar('metal',x,b.y0+.09,z,w+.026,.16,d+.026);
+      bar('metal',x,b.y1-.055,z,w+.02,.08,d+.02);
+      for(const side of [-1,1]) {
+        for(const end of [-1,1]) {
+          const X=x+side*(w/2-.055), Z=z+end*(d/2-.055);
+          bar('metal',X,b.y1-.18,Z,.15,.32,.15);
+          bar(zone?'main':'ledc',X,b.y1-.17,Z,.158,.046,.158);
+        }
+        // Éclairage encastré sur la face longue, sans gêner le franchissement.
+        const along = w>=d, len=Math.min(1.7,Math.max(w,d)*.45);
+        const X=along?x:x+side*w/2, Z=along?z+side*d/2:z;
+        bar('metal',X,b.y1-.29,Z,along?len+.14:.04,.135,along?.04:len+.14);
+        bar(zone?'led':'ledc',X,b.y1-.29,Z,along?len:.046,.039,along?.046:len);
+      }
+    }
+  }
+  finir() { this.renforts(); for (const [k, g] of Object.entries(this.L)) if (this.M[k]) this.mesh(g.filter(Boolean), this.M[k], { c: !['asphalte', 'tapis', 'led', 'ledc', 'verre'].includes(k), r: !['led', 'ledc', 'verre'].includes(k) }); const n = this.q.lum ?? 6; this.lum.sort((a, b) => Math.hypot(a[0], a[2]) - Math.hypot(b[0], b[2])); for (const [x, y, z, c] of this.lum.slice(0, n)) { const l = new THREE.PointLight(c, 26, 15, 1.8); l.position.set(x, y, z); this.scene.add(l); (this.pl ||= []).push(l); } }
   pluie() { const n = this.q.pluie ?? 900, p = new Float32Array(n * 6), o = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const x = (Math.random() - .5) * 36, z = (Math.random() - .5) * 36, y = Math.random() * 16; p.set([x, y, z, x + .01, y + .42, z], i * 6); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, c: { value: V(0, 0, 0) } }, vertexShader: 'uniform float t;uniform vec3 c;varying float a;void main(){vec3 p=position;float b=p.y-(gl_VertexID%2==1?.42:0.);float y=mod(b-t*17.,16.)-5.;p.y=y+(gl_VertexID%2==1?.42:0.)+c.y;p.x=mod(p.x-c.x+18.,36.)-18.+c.x;p.z=mod(p.z-c.z+18.,36.)-18.+c.z;a=gl_VertexID%2==1?0.:.34;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}', fragmentShader: 'varying float a;void main(){gl_FragColor=vec4(.72,.82,1.,a);}' }); const l = new THREE.LineSegments(g, m); l.frustumCulled = false; this.g.add(l); this.pl0 = m; }
   environnement(r) { const pm = new THREE.PMREMGenerator(r), cc = new THREE.CubeCamera(.5, 450, new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType })), f = this.scene.fog; this.scene.fog = null; cc.position.set(this.carte.id === 'ville' ? -12 : -9, 2.4, this.carte.id === 'ville' ? 4 : 0); cc.update(r, this.scene); const e = pm.fromCubemap(cc.renderTarget.texture); this.scene.environment = e.texture; this.scene.environmentIntensity = this.carte.id === 'ville' ? .95 : .55; this.scene.fog = f; cc.renderTarget.dispose(); pm.dispose(); const s = this.soleil; s.castShadow = this.q.ombre > 0; if (s.castShadow) { s.shadow.mapSize.setScalar(this.q.ombre); const c = s.shadow.camera; c.left = c.bottom = -34; c.right = c.top = 34; c.near = 1; c.far = 130; s.shadow.bias = -.0004; s.shadow.normalBias = .035; } }
   maj(dt, cam) { for (const a of this.anim) a(dt); if (this.pl0) { this.pl0.uniforms.t.value += dt; this.pl0.uniforms.c.value.copy(cam); } this.cielM.uniforms.t.value += dt; const s = this.soleil, k = 2; s.target.position.set(Math.round(cam.x / k) * k, 0, Math.round(cam.z / k) * k); s.position.copy(s.target.position).addScaledVector(s.userData.dir, 60); }

@@ -7,6 +7,7 @@ export class Bot {
   constructor(sim, p) { this.s = sim; this.p = p; this.D = DIFF[sim.o.difficulte] || DIFF.normal; this.i = { av: 0, dr: 0, saut: false, accr: false, sprint: false, yaw: 0, pitch: 0 }; this.tv = sim.rnd() * .2; this.reset(); }
   reset() { this.c = null; this.vuT = 0; this.mem = null; this.ch = null; this.ci = 0; this.but = null; this.butT = 0; this.bloque = 0; this.ep = this.p.epoch; this.err = [0, 0]; this.errT = 0; this.str = 1; this.strT = 0; this.capT = this.s.t + 3; }
   pense(dt) { const { s, p, i } = this, m = p.m; if (this.ep !== p.epoch) { this.reset(); i.yaw = m.yaw; } i.saut = false; i.accr = false; i.sprint = false; i.av = i.dr = 0;
+    if (p.role === 'tireur' && s.t < 6) return i;
     if (p.role && p.role !== 'tireur') { if (p.role === 'mobile') { i.dr = Math.sin(s.t * 1.2) > 0 ? 1 : -1; } if (p.role === 'allie' && p.pv > 90 && s.t % 9 < .02) { p.pv = 30; p.sh = 0; } return i; }
     const act = s.peut(p); if ((this.tv -= dt) <= 0) { this.tv = .12; this.regarde(); } const c = this.c && s.P.get(this.c.id); let cible = null;
     if (c && c.vivant && this.c.vis && !c.inv) cible = c; if (act) { if (cible) this.combat(cible, dt); else this.objectif(dt); this.pouvoirs(cible); } if (p.role === 'tireur') { i.av = i.dr = 0; } return i; }

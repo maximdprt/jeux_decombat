@@ -1,3 +1,4 @@
+import { suit } from './suit.js';
 // Personnages riggés dans Blender : chargement, habillage et animation procédurale (IK à deux os).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -14,7 +15,7 @@ export async function loadHero(name) {
   const p = (async () => {
     rigs ||= fetch('/assets/perso/rigs.json').then(r => r.json());
     const [g, map, R] = await Promise.all([loadGLB(`/assets/perso/${name}.glb`), loadTex(`/assets/perso/${name}.webp`), rigs]);
-    return { scene: g.scene, map, rig: R[name] };
+    return { name, scene: g.scene, map, rig: R[name] };
   })();
   cache.set(name, p); return p;
 }
@@ -40,6 +41,7 @@ export class Hero {
     const sc = SkeletonUtils.clone(def.scene); this.inner.add(sc);
     this.mat = heroMaterial(def.map, opts.rim, opts.rimPower ?? 0);
     sc.traverse(o => { if (o.isSkinnedMesh) { this.mesh = o; o.material = this.mat; o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false; } });
+    this.suit = suit(def,this.mesh);
     if (opts.outline) {
       const om = new THREE.MeshBasicMaterial({ color: opts.outline, side: THREE.BackSide });
       om.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed=position+normal*.011;'); };
@@ -55,7 +57,7 @@ export class Hero {
     const d = (a, b) => this.b[a].p.distanceTo(this.b[b].p);
     this.len = { arm: d('brasG', 'avantG'), fore: d('avantG', 'mainG'), thigh: d('cuisseG', 'tibiaG'), shin: d('tibiaG', 'piedG') };
     this.hold = new THREE.Group(); this.inner.add(this.hold); this.phase = Math.random() * 6; this.k = { crouch: 0, slide: 0, air: 0, run: 0, lean: 0, gest: 0, dead: 0, land: 0 };
-    this.vis = 1;
+    this.vis = 1; this.grounded = true; this.ventilation = 0; this.preview = !opts.outline;
   }
   setWeapon(obj) { this.hold.clear(); if (obj) this.hold.add(obj); this.weapon = obj; }
   _set(n, qModel) { const b = this.b[n]; b.cur.copy(qModel); const p = this.b[b.parent]; b.o.quaternion.copy(p ? q3.copy(p.cur).invert().multiply(qModel) : qModel); }
@@ -68,10 +70,13 @@ export class Hero {
   }
   // s : {speed, mx, mz (direction locale, avant=+z), grounded, slide, crouch, pitch, gesture, gt, dead, reload, wtype, landed}
   update(dt, s) {
-    const k = this.k, lerp = (n, v, r = 10) => k[n] += (v - k[n]) * Math.min(1, dt * r);
-    lerp('crouch', s.crouch && !s.slide ? 1 : 0, 12); lerp('slide', s.slide ? 1 : 0, 14); lerp('air', s.grounded ? 0 : 1, 12); lerp('run', Math.min(1, s.speed / 7)); lerp('gest', s.gesture ? 1 : 0, 16); lerp('dead', s.dead ? 1 : 0, 6); lerp('land', s.landed ? 1 : 0, 14);
-    this.phase += dt * (3 + s.speed * 1.55); const ph = this.phase, run = k.run * (1 - k.slide) * (1 - k.air), B = this.b;
-    const drop = k.crouch * .36 + k.slide * .62 + k.land * .16 + run * .05 + Math.abs(Math.sin(ph)) * .035 * run + Math.sin(ph * .3) * .006;
+    const k = this.k, lerp = (n, v, r = 10) => k[n] += (v - k[n]) * (1 - Math.exp(-dt * r));
+    lerp('crouch', s.crouch && !s.slide ? 1 : 0, 12); lerp('slide', s.slide ? 1 : 0, 14); lerp('air', s.grounded ? 0 : 1, 12); lerp('run', Math.min(1, s.speed / 7)); lerp('gest', s.gesture ? 1 : 0, 16); lerp('dead', s.dead ? 1 : 0, 6); if (s.landed || (!this.grounded && s.grounded && k.air > .5)) k.land = this.def.name === 'Sirocco' ? .13 : .7;
+    this.grounded = !!s.grounded;
+    lerp('land', 0, 9);
+    this.ventilation += dt * 2.2;
+    this.phase += dt * Math.min(16, 5 + s.speed * 1.35); const ph = this.phase, run = k.run * (1 - k.slide) * (1 - k.air), B = this.b;
+    const drop = k.crouch * .36 + k.slide * .62 + k.land * .16 + run * .054 + Math.abs(Math.sin(ph)) * .035 * run + Math.sin(this.ventilation) * .006;
     const P = B.bassin.p.clone(); P.y -= drop; P.z -= k.slide * .12;
     const fwd = V(s.mx || 0, 0, s.mz ?? 1); if (fwd.lengthSq() < .01) fwd.set(0, 0, 1); fwd.normalize();
     // bassin et torse
@@ -85,22 +90,30 @@ export class Hero {
     // jambes
     for (const [c, sd] of [['G', -1], ['D', 1]]) {
       const hip = V().subVectors(B['cuisse' + c].p, B.bassin.p).applyQuaternion(Rp).add(P), rest = B['pied' + c].p, f = ph + (sd > 0 ? Math.PI : 0), T = rest.clone(); T.x = T.x * (1 - run * .55);
-      const st = .46 * run; T.addScaledVector(fwd, Math.sin(f) * st); T.y += Math.max(0, Math.cos(f)) * .3 * run;
+      const st = (.43 - k.crouch * .09) * run;
+      T.addScaledVector(fwd, Math.sin(f) * st);
+      const swing = Math.max(0, Math.cos(f));
+      T.y += swing * swing * (.29 - .12 * k.crouch) * run;
       if (sd < 0) T.z += .12 * (1 - run); else T.z -= .10 * (1 - run);
       if (k.air > .01) { const A = V(rest.x * .6, hip.y - .52 + (sd > 0 ? .16 : -.05), sd > 0 ? .28 : -.24); T.lerp(A, k.air); }
       if (k.slide > .01) { const A = sd > 0 ? V(rest.x * .5, .10, .74) : V(rest.x * .9, .10, -.02); T.lerp(A, k.slide); }
-      const tilt = run * (Math.sin(f) < 0 ? .9 * -Math.sin(f) : -.35 * Math.sin(f)) + k.air * (sd > 0 ? .1 : .8) - k.slide * (sd > 0 ? .9 : -.6); const fd = B['pied' + c].dir.clone().applyAxisAngle(a3.set(1, 0, 0), tilt);
+      const tilt = run * swing * (Math.sin(f) < 0 ? .9 * -Math.sin(f) : -.35 * Math.sin(f)) + k.air * (sd > 0 ? .1 : .8) - k.slide * (sd > 0 ? .9 : -.6); const fd = B['pied' + c].dir.clone().applyAxisAngle(a3.set(1, 0, 0), tilt);
       this._ik('cuisse' + c, 'tibia' + c, 'pied' + c, hip, T, this.len.thigh, this.len.shin, V(sd * .12, .1, 1), fd);
     }
     // bras et arme
     const sh = c => V().subVectors(B['bras' + c].p, B.torse.p).applyQuaternion(Rt).add(spine), SR = sh('G'), SL = sh('D');
-    const aim = V(0, Math.sin(pitch), Math.cos(pitch)), up = V(0, Math.cos(pitch), -Math.sin(pitch));
+    const reload = s.reload ? Math.sin(Math.PI * s.reload) : 0;
+    // Le canon pointe en -Z local. Poignets et arme partagent un même repère.
+    const ready = this.preview ? .48 : .19 * run;
+    this.hold.quaternion.setFromEuler(e1.set(pitch - .35 * reload - ready, Math.PI + (this.preview ? .76 : 0), .25 * reload, 'YXZ'));
+    const aim = V(0,0,-1).applyQuaternion(this.hold.quaternion);
+    const up = V(0,1,0).applyQuaternion(this.hold.quaternion);
     const wt = s.wtype || 'Fusil', bob = Math.sin(ph * 2) * .012 * run;
-    const off = wt === 'Pistolet' ? .46 : wt === 'Couteaux' ? .36 : wt === 'Pompe' ? .12 : .24;
+    const off = wt === 'Pistolet' ? .46 : wt === 'Couteaux' ? .36 : wt === 'Pompe' ? .19 : .21;
     const G = V((SR.x + SL.x) / 2 - .09, (SR.y + SL.y) / 2 - (wt === 'Pompe' ? .24 : .15) + bob, SR.z * .5 + SL.z * .5).addScaledVector(aim, off + .06).addScaledVector(up, -.02);
     if (s.reload) G.y -= .08 * Math.sin(s.reload * Math.PI);
-    this.hold.position.copy(G); this.hold.quaternion.setFromEuler(e1.set(-pitch + (s.reload ? -.35 * Math.sin(s.reload * Math.PI) : 0), Math.PI, 0, 'YXZ'));
-    let L = G.clone().addScaledVector(aim, wt === 'Pistolet' ? .03 : wt === 'Pompe' ? .34 : wt === 'Couteaux' ? .1 : .36).addScaledVector(up, .0); if (wt === 'Pistolet') L.add(V(.04, -.03, 0));
+    this.hold.position.copy(G);
+    let L = G.clone().addScaledVector(aim, wt === 'Pistolet' ? .03 : wt === 'Pompe' ? .29 : wt === 'Couteaux' ? .1 : .265).addScaledVector(up, .0); if (wt === 'Pistolet') L.add(V(.04, -.03, 0));
     if (wt === 'Couteaux') L = V(SL.x + .05, SL.y - .32, SL.z + .3);
     if (s.reload) L.lerp(V(SL.x * .5, spine.y + .05, .3), Math.sin(s.reload * Math.PI));
     let R = G.clone(), hold = 1; const g = k.gest, gs = s.gesture || this.lastG; this.lastG = gs;
@@ -111,12 +124,15 @@ export class Hero {
       }[gs] || [G, L]; R.lerp(GP[0], g); L.lerp(GP[1], g); hold = 1 - g;
     }
     this.hold.visible = hold > .5 && !s.dead && this.vis > .5;
-    const hd = a3.copy(aim).multiplyScalar(.9).addScaledVector(up, -.2).normalize().clone();
+    if (!this.weapon && g < .01) {
+      R.copy(SR).add(V(-.105,-.485,.095)); L.copy(SL).add(V(.105,-.485,.095));
+    }
+    const hd = !this.weapon && g < .01 ? V(0,-1,0) : a3.copy(aim).multiplyScalar(.9).addScaledVector(up, -.2).normalize().clone();
     this._ik('brasG', 'avantG', 'mainG', SR, R.addScaledVector(hd, -.07), this.len.arm, this.len.fore, V(-.7, -1, -.25), hd);
     this._ik('brasD', 'avantD', 'mainD', SL, L.addScaledVector(hd, -.07), this.len.arm, this.len.fore, V(.6, -1, -.1), hd);
     // mort : bascule
     this.inner.rotation.x = -k.dead * 1.45; this.inner.position.y = k.dead * .14;
   }
-  setFade(v) { if (this.vis === v) return; this.vis = v; const t = v < 1; this.mat.transparent = t; this.mat.opacity = v; this.mat.needsUpdate = true; if (this.outline) this.outline.visible = !t; this.mesh.castShadow = !t; this.root.visible = v > .01; }
-  dispose() { this.mat.dispose(); this.outline?.material.dispose(); this.root.removeFromParent(); }
+  setFade(v) { if (this.vis === v) return; this.vis = v; if (this.suit) this.suit.visible = v >= 1; const t = v < 1; if (this.mat.transparent !== t) { this.mat.transparent = t; this.mat.needsUpdate = true; } this.mat.opacity = v; if (this.outline) this.outline.visible = !t; this.mesh.castShadow = !t; this.root.visible = v > .01; }
+  dispose() { this.suit?.material.dispose(); this.mat.dispose(); this.outline?.material.dispose(); this.root.removeFromParent(); }
 }
