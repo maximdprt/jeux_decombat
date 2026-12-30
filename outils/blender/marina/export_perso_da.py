@@ -43,8 +43,14 @@ for s in 'DG':
     x=W[m][:,[i['bras'+s],i['avantbras'+s]]]+1e-6;W[m]=0;W[np.ix_(m,[i['bras'+s],i['avantbras'+s]])]=x/x.sum(1,keepdims=True)
     m=reg&(Q[:,1]<M[1]-.01);W[m]=0;W[m,i['main'+s]]=1
     m=reg&(Q[:,1]>=M[1]-.01)&(Q[:,1]<E_[1]-.06);t=np.clip((Q[m,1]-M[1]+.01)/.05,0,1);W[m]=0;W[m,i['avantbras'+s]]=t;W[m,i['main'+s]]=1-t
+if PL.get('epaule'):                                                 # le torse ne suit pas le bras
+    for s in 'DG':
+        sg=-1 if s=='D' else 1;ax_=abs(J['bras'+s][0]);t=np.clip((Q[:,0]*sg-ax_+PL['epaule'])/PL['epaule'],0,1);t=t*t*(3-2*t)
+        for k in('bras'+s,'avantbras'+s):x=W[:,i[k]]*(1-t);W[:,i[k]]-=x;W[:,i['buste']]+=x
 for r in PL.get('rigide',[]):                                            # pièces qui ne plient jamais : boîte [x0,x1,y0,y1,z0,z1], os
-    b_=r['b'];ax=np.abs(Q[:,0]) if r.get('sym') else Q[:,0];m=(ax>b_[0])&(ax<b_[1])&(Q[:,1]>b_[2])&(Q[:,1]<b_[3])&(Q[:,2]>b_[4])&(Q[:,2]<b_[5]);m&=(L(((c[:,2]-c[:,0])>r['vif']).astype(float),4)>.5) &~BRAS['D']&~BRAS['G'] if 'vif' in r else True;W[m]=0;W[m,i[r['os']]]=1;print('rigide',r['os'],m.sum())
+    b_=r['b'];ax=np.abs(Q[:,0]) if r.get('sym') else Q[:,0];m=(ax>b_[0])&(ax<b_[1])&(Q[:,1]>b_[2])&(Q[:,1]<b_[3])&(Q[:,2]>b_[4])&(Q[:,2]<b_[5]);m&=(L(((c[:,2]-c[:,0])>r['vif']).astype(float),4)>.5) &~BRAS['D']&~BRAS['G'] if 'vif' in r else True;m&=(L((c.mean(1)<r['noir']).astype(float),4)>.5)&~BRAS['D']&~BRAS['G'] if 'noir' in r else True;W[m]=0;W[m,i[r['os']]]=1;print('rigide',r['os'],m.sum())
+if 'derriere' in PL:
+    q_=PL['derriere'];m=(Q[:,1]>q_['ymin'])&(Q[:,2]-Q[:,0]*q_['k']<q_['w']+np.maximum(Q[:,1]-q_['y0'],0)*q_['p'])&~BRAS['D']&~BRAS['G'];t=np.clip((Q[m,1]-1.44)/.14,0,1);W[m]=0;W[m,i['tete']]=t;W[m,i['buste']]=1-t;print('chevelure',m.sum())
 W/=W.sum(1,keepdims=True);ix=np.argsort(-W,1)[:,:4];ww=np.take_along_axis(W,ix,1);ww/=ww.sum(1,keepdims=True)
 fa=d['f'];garde=np.ones(len(fa),bool)
 for s_ in 'DG':

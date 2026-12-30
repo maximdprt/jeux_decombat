@@ -43,7 +43,7 @@ cb[tete]=col*(1+.10*np.sin(X[tete][:,0]*240)+.06*np.sin(X[tete][:,0]*570+X[tete]
 if b=='rivet':
     cap=(yr>.845)&(X[:,2]<zt+.05)&~tete&(np.abs(X[:,0]-xt)<.22);cb[cap]=np.array([58,52,132],np.float32)*(.80+.35*np.clip(Nn[cap][:,1],-.3,1)+.05*np.sin(X[cap][:,1]*70))[:,None]
 if 'cap' in R:
-    k=(yr>R.get('capy',.845))&~dans&(X[:,2]<zt+.02)&(np.abs(X[:,0]-xt)<.24)&~face;cb[k]=np.array(R['cap'][::-1],np.float32)*(.84+.30*np.clip(Nn[k][:,1],-.3,1)+.05*np.sin(X[k][:,1]*70))[:,None];C[k]=0;W[k]=0;print('capuche',k.sum())
+    k=(yr>R.get('capy',.845))&(yr<R.get('caph',9))&~dans&(X[:,2]<zt+.02)&(np.abs(X[:,0]-xt)<.24)&~face;cb[k]=np.array(R['cap'][::-1],np.float32)*(.84+.30*np.clip(Nn[k][:,1],-.3,1)+.05*np.sin(X[k][:,1]*70))[:,None];C[k]=0;W[k]=0;print('capuche',k.sum())
 wb=np.where(tete&(X[:,2]<zt+.01),1.,np.clip((-Nn[:,2]+.05)/.5,0,1)**1.4*np.clip(dM[ib,jb]/4,0,1)*.6);W2=np.where(tete&(X[:,2]<zt),0,W);wb=np.where(k,1.,wb) if 'cap' in R else wb;C=C*(W2/np.maximum(W,1e-9))[:,None]+cb*wb[:,None]*.93;W=W2+wb
 vu=W>2e-3;C[vu]/=W[vu][:,None];print('couvert',vu.mean());A=np.hstack([X[vu],Nn[vu]*.06])[::4].astype(np.float32);CV=C[vu][::4];t=cKDTree(A);iv=np.where(~vu)[0]
 for j in range(0,len(iv),60000):k=iv[j:j+60000];di,ix=t.query(np.hstack([X[k],Nn[k]*.06]).astype(np.float32),k=4);ww=1/(di+1e-4)**2;C[k]=((CV[ix]*ww[...,None]).sum(1)/ww.sum(1)[:,None]*.92)
@@ -53,6 +53,8 @@ if b=='iris':                                                       # l'anneau a
     g=C.mean(1);k=(yr>.862)&(np.abs(X[:,0]-xt)<.125)&(np.abs(X[:,2]-zt)<.15)&(g>78)&(C.max(1)-C.min(1)<62)&(X[:,1]>P[:,1].min()+.862*H)&~(face&(np.abs(X[:,0]-xt)<.075));C[k]=col*1.15;print('cheveux repeints',k.sum())
 for q_ in FD.get('miroir',[]):                                       # moitié cachée du visage : symétrie de la moitié dessinée
     mx_=(X[:,0]-CX)*sP+320;my_=(P[:,1].max()-X[:,1])*sP;x0,x1,y0,y1=q_['b'];zc=(P[P[:,1]>P[:,1].min()+.9*H][:,2]);k=(mx_>x0)&(mx_<x1)&(my_>y0)&(my_<y1)&(X[:,2]>zc.mean()+q_.get('z',-.03));s_=(mx_<=q_['axe']+1)&(mx_>q_['axe']-90)&(my_>y0-12)&(my_<y1+12)&(X[:,2]>zc.mean()-.06);ax_=(q_['axe']-320)/sP+CX;tm_=cKDTree(np.hstack([X[s_],Nn[s_]*.02]));Xm=X[k].copy();Xm[:,0]=2*ax_-Xm[:,0];Nm=Nn[k].copy();Nm[:,0]*=-1;d_,i_=tm_.query(np.hstack([Xm,Nm*.02]),k=3);C[k]=C[s_][i_].mean(1);print('miroir',k.sum())
+if 'derriere' in FD:                                                  # longue chevelure dans le dos
+    q_=FD['derriere'];xc_=X[:,0]-(FD['os']['bassin'][1]-320)/sP;yy_=X[:,1]-P[:,1].min();k=(yy_>q_['ymin'])&(X[:,2]-xc_*q_['k']<q_['w']+np.maximum(yy_-q_['y0'],0)*q_['p']);C[k]=np.array(R['ch'][::-1],np.float32)*(1+.22*np.sin(X[k][:,0]*160+X[k][:,1]*9)+.35*np.clip(Nn[k][:,1],0,1))[:,None];print('chevelure',k.sum())
 for q_ in FD.get('peint',[]):                                        # retouches : ligne en pixels du volume, rayon, couleur
     pt=np.stack([(X[:,0]-CX)*sP+320,(P[:,1].max()-X[:,1])*sP],1);L_=np.array(q_['l'],float);dd=np.full(len(X),1e9)
     for a_,b_ in zip(L_[:-1],L_[1:]):t_=np.clip(((pt-a_)@(b_-a_))/((b_-a_)@(b_-a_)),0,1);dd=np.minimum(dd,np.linalg.norm(pt-(a_+t_[:,None]*(b_-a_)),axis=1))
