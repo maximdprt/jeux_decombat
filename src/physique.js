@@ -56,7 +56,7 @@ export class Joueur {
     this.saut2 = Math.max(0, this.saut2 - dt); P.airJumps = m.saut2 && this.saut2 <= 0 ? 1 : 0; if (!P.airJumps) s.airJumps = 0; else if (s.grounded) s.airJumps = 1;
     i.yaw = e.lacet; i.pitch = e.regard ?? 0; const l = Math.max(1, Math.hypot(e.x, e.z)); i.forward = e.z / l; i.side = e.x / l; i.jumpPressed = e.saut && !this.sautAvant; this.sautAvant = e.saut; i.crouch = e.bas; i.sprint = !!e.sprint && !e.vise;
     i.lurch = (e.x !== this.xAvant && e.x !== 0) || (e.z !== this.zAvant && e.z !== 0); this.xAvant = e.x; this.zAvant = e.z;
-    const chuteAvant = s.vel[1];
+    const chuteAvant = s.vel[1]; const vx0 = s.vel[0], vz0 = s.vel[2];
     if (this.ruee) { const r = this.ruee; s.vel = [r.x / U, Math.max(s.vel[1], 0), r.z / U]; s.mantle = s.climb = s.wall = null; r.t -= dt; if (r.t <= 0) { const q = Math.hypot(r.x, r.z) || 1; s.vel = [r.x / q * r.apres / U, s.vel[1], r.z / q * r.apres / U]; this.ruee = null; } }
     step(s, i, P, this.m.w);
     const cap = (m.bunny ? 500 : 640) * Math.max(1, m.plafond) * 1.0, h = Math.hypot(s.vel[0], s.vel[2]); if (h > cap && !this.ruee) { s.vel[0] *= cap / h; s.vel[2] *= cap / h; }
@@ -65,7 +65,7 @@ export class Joueur {
     if (s.stepOffset) this.evts.push(['marche', s.stepOffset * U]);
     for (const q of s.events) {
       const n = q.type; if (n === 'land') this.evts.push(['atterrit', Math.abs(q.fall ?? chuteAvant) * U]); else if (n === 'jump' || n === 'slide jump' || n === 'slidehop' || n === 'climb jump') this.evts.push(['saut', 0]);
-      else if (n === 'double jump') { this.saut2 = m.saut2; this.evts.push(['saut2', 0]); } else if (n === 'slide') this.evts.push(['glisse', 0]); else if (/bounce|wall kick|wall push|wall jump/.test(n)) this.evts.push(['mural', 0]); else if (n === 'mantle') this.evts.push(['rebord', 0]); else if (n === 'superglide') this.evts.push(['superglisse', 0]); else if (n === 'climb') this.evts.push(['grimpe', 0]);
+      else if (n === 'double jump') { this.saut2 = m.saut2; this.evts.push(['saut2', 0]); } else if (n === 'slide') this.evts.push(['glisse', 0]); else if (/bounce|wall kick|wall push|wall jump/.test(n)) { const x = s.vel[0] - vx0, z = s.vel[2] - vz0, l = Math.hypot(x, z) || 1; this.evts.push(['mural', { x: x / l, z: z / l }]); }; else if (n === 'mantle') this.evts.push(['rebord', 0]); else if (n === 'superglide') this.evts.push(['superglisse', 0]); else if (n === 'climb') this.evts.push(['grimpe', 0]);
     }
   }
 }
