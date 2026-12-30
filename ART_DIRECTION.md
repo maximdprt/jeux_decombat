@@ -23,7 +23,7 @@ Le plan `src/arene_plan.js` reste la seule source des collisions. La Marina habi
 | 02_Marina | Arcades, balustres, tuiles, bougainvillées, blocs crème à triangle orange, cubes cobalt | `outils/blender/marina/marina.py` |
 | 03_Agents | Silhouettes d'Iris et de Rivet | `public/perso/*_da*`, `src/perso.js` |
 | 04_Capacites | Matières et formes des effets ; aucun pouvoir n'en est déduit | `src/capacites.js` (`fenetreDA`) |
-| 05_Menu | Reporté après validation | `index.html` |
+| 05_Menu | Couleurs seulement ; la mise en page est reportée après validation | `index.html` |
 | 06_HUD | Portraits, score, plan rond, vie, pouvoirs, munitions | `src/hud_da.js` |
 | 07_Arsenal | Reporté après validation | aucun |
 
@@ -63,3 +63,34 @@ Le plan `src/arene_plan.js` reste la seule source des collisions. La Marina habi
 | Murs côté mer | Balustrade, piliers et coupe-vent vitré, à l'emplacement exact du mur |
 
 Le garde-corps du pont et les plantes au sol dans l'aire de jeu ont été écartés : ils auraient fait croire à un abri qui n'existe pas.
+
+## Mesures (30/12/2026)
+
+Site en ligne, qualité haute, 1920 × 1080, NVIDIA RTX 4060 Ti, navigateur intégré de l'application Claude (Direct3D 11). Mêmes caméras, 200 images par point de vue, carte graphique attendue à chaque image.
+
+| Point de vue | Avant, médiane (95e centile) | Après, médiane (95e centile) | Dessins | Triangles |
+|---|---|---|---|---|
+| À découvert | 1,5 ms (1,7) | 1,8 ms (2,2) | 30 → 33 | 254 000 → 338 000 |
+| Sous le pont | 1,4 ms (1,6) | 1,7 ms (2,0) | 33 → 36 | 254 000 → 339 000 |
+| Plateforme | 1,3 ms (1,5) | 1,6 ms (1,8) | 30 → 33 | 254 000 → 338 000 |
+
+Aucune mesure n'existe encore sur une carte graphique plus faible.
+
+## Écarts avec les planches
+
+- Le pont n'a ni garde-corps ni grande arche : la hauteur libre du jeu est de 3 m et un garde-corps ferait croire à un abri.
+- Pas d'eau, de fontaine ni de plantes dans l'aire de jeu : elles changeraient le plan.
+- Côté mer, un coupe-vent vitré marque le mur de jeu.
+- Dos et côtés des agents : déduits de la seule vue de face disponible.
+- Contour ennemi : prévu pour l'adversaire ; le jeu n'a pas encore d'alliés.
+
+## Ressources provisoires
+
+- Pistolet et karambit : modèles réalistes d'avant.
+- Huit agents (Lumen, Nacre, Sirocco, Prisme, Mue, Sourdine, Sonar, Trame) : anciens volumes et anciens portraits.
+- Effets des autres pouvoirs que la Fenêtre d'Iris.
+
+## Ressources 3D à produire
+
+- Pistolet, karambit, puis les armes de la planche 07 que le jeu possède.
+- Vues de dos et de profil des dix agents, pour remplacer le dos déduit.
