@@ -40,7 +40,7 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th{f
 kbd{font:600 14px/1 var(--c);background:#0d1115cc;border:1.5px solid #ffffff4d;padding:4px 7px;min-width:26px;display:inline-block;text-align:center}
 .note{color:var(--gris);font-size:15px}.err{color:#ff9a8c;min-height:1.4em}
 /* ---- surcouches en partie */
-#sur{position:fixed;inset:0;display:grid;place-items:center;background:#0b0e12c7;overflow:auto;padding:24px}#sur:empty{display:none}.pan{width:min(1080px,100%);display:grid;gap:20px}.pan.pt{width:min(420px,100%)}.pan .nav button{background:#ffffff0d}.pan .nav button:hover{background:#ffffff24}
+#sur{position:fixed;inset:0;display:grid;place-items:center;background:#0b0e12c7;overflow:auto;padding:24px}#sur:empty{display:none}.pan{width:min(1080px,100%);display:grid;gap:20px}.pan.pt{width:min(420px,100%)}.pan .nav button:not(.fort){background:#ffffff0d}.pan .nav button:not(.fort):hover{background:#ffffff24}body:has(#sur>*) #hud{opacity:0}
 /* ---- HUD */
 #hud{position:fixed;inset:0;pointer-events:none;font-size:calc(min(16px,1.22vw)*var(--k));text-shadow:0 1px 3px #000a}
 #hud .bl{position:absolute;left:2em;bottom:1.7em;display:flex;align-items:flex-end;gap:.8em}#hud .bl img{width:4.7em;height:4.7em;object-fit:cover;background:#0009;border-bottom:.28em solid var(--hc)}
