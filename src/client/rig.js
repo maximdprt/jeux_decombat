@@ -37,7 +37,7 @@ export function heroMaterial(map, rim = 0x000000, rimPower = 0, def = null) {
   m.onBeforeCompile = s => {
     s.uniforms.uRim = m.userData.rim; s.uniforms.uRimP = m.userData.rimP;
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uRim; uniform float uRimP;')
-      .replace('#include <opaque_fragment>', `float fr=pow(1.-saturate(dot(normalize(vViewPosition),normal)),2.6);
+      .replace('#include <opaque_fragment>', `outgoingLight=clamp(outgoingLight,vec3(0.),vec3(60.)); float fr=pow(1.-saturate(dot(normalize(vViewPosition),normal)),2.6);
        outgoingLight+=uRim*fr*uRimP+outgoingLight*smoothstep(.55,.95,fr)*${def?.v2 ? '.12' : '.35'};
        #include <opaque_fragment>`);
   };
