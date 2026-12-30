@@ -58,7 +58,7 @@ export class Hero {
       const om = new THREE.MeshBasicMaterial({ color: opts.outline, side: THREE.BackSide, depthWrite: !def.v2 });
       om.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed=position+normal*.013;'); };
       this.outline = new THREE.SkinnedMesh(def.v2 ? def.lods[1].corps : this.mesh.geometry, om); this.outline.bind(this.mesh.skeleton, this.mesh.bindMatrix); this.outline.frustumCulled = false; this.mesh.parent.add(this.outline);
-      if (def.v2) { this.outline.renderOrder = 5; for (const l of this.niveaux) for (const m of l) m.renderOrder = 6; }
+      if (def.v2) { this.outline.renderOrder = 5; for (const l of this.niveaux) for (const m of l) if (m.material !== verre) m.renderOrder = 6; }
     }
     this.b = {}; sc.updateMatrixWorld(true); const inv = sc.matrixWorld.clone().invert();
     const arm = sc.getObjectByName('rig') || sc;
