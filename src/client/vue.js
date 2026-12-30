@@ -8,7 +8,7 @@ import { son } from './son.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), H = Math.hypot, cl = (v, a, b) => Math.max(a, Math.min(b, v)), sm = x => { x = cl(x, 0, 1); return x * x * (3 - 2 * x); }, seg = (x, a, b) => sm((x - a) / (b - a)), pulse = x => Math.sin(Math.PI * cl(x, 0, 1)), eul = (x, y, z) => Q().setFromEuler(new THREE.Euler(x, y, z, 'YXZ'));
 let P; const prises = () => P ||= fetch(BASE + 'assets/v2/prises.json').then(r => r.json());
 // position de l'arme à la hanche, distance de l'œil à la mire en visée
-const HIP = { Fusil: [.16, -.178, -.40], Pompe: [.165, -.175, -.40], Sniper: [.165, -.185, -.40], Pistolet: [.125, -.165, -.45], Couteaux: [.21, -.21, -.43] }, VISE = { Fusil: .27, Pompe: .30, Sniper: .10, Pistolet: .40, Couteaux: .4 };
+const HIP = { Fusil: [.16, -.178, -.40], Pompe: [.165, -.175, -.40], Sniper: [.165, -.185, -.40], Pistolet: [.125, -.165, -.45], Couteaux: [.21, -.21, -.43] }, VISE = { Fusil: .37, Pompe: .36, Sniper: .10, Pistolet: .40, Couteaux: .4 };
 const R90 = Q().setFromAxisAngle(V(0, 0, 1), Math.PI / 2), R90i = R90.clone().invert();
 const PMAIN = { main_ouverte: 'ouverte', main_poing: 'poing', main_doigt: 'doigt', main_cadre: 'cadre', main_prise: 'soutien' };
 export const GESTES = { // position, rotation, pose ; droite puis gauche (repère caméra)
