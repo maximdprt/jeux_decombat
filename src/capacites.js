@@ -1,6 +1,13 @@
 // Capacités. Chaque objet posé existe chez les deux joueurs ; son propriétaire en garde les points de vie.
 import * as T from 'three';
-import { uvMonde } from './decor.js';
+/** texture posée à l'échelle du terrain, selon l'axe de la face */
+function uvMonde(g, e = 1) {
+  const p = g.attributes.position, n = g.attributes.normal, uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) { const a = Math.abs(n.getX(i)), b = Math.abs(n.getY(i)), c = Math.abs(n.getZ(i)); let u, v;
+    if (b >= a && b >= c) { u = p.getX(i); v = p.getZ(i); } else if (a > c) { u = p.getZ(i); v = p.getY(i); } else { u = p.getX(i); v = p.getY(i); }
+    uv[i * 2] = u * e; uv[i * 2 + 1] = v * e; }
+  g.setAttribute('uv', new T.BufferAttribute(uv, 2)); return g;
+}
 const UP = new T.Vector3(0, 1, 0), Z = new T.Vector3(0, 0, 1), al = Math.random, lisse = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
 const toile = (f, n = 128) => { const c = document.createElement('canvas'); c.width = c.height = n; f(c.getContext('2d'), n); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; };
 const lum = (c, k = 1, o = {}) => new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), transparent: true, depthWrite: false, blending: T.AdditiveBlending, ...o });
