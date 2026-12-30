@@ -17,7 +17,7 @@ const cyl = (m, y, z0, z1, r, r2 = r, n = 28, x = 0) => { const g = new T.Cylind
 const goupille = (m, x, y, z, r, l) => { const g = new T.CylinderGeometry(r, r, l, 16); g.rotateZ(Math.PI / 2); g.translate(x, y, z); return add(m, g, 0); };
 const rail = (y, z0, z1, s = 1) => { bloc('metal', 0, y + .0018 * s, (z0 + z1) / 2, .0156, .0036, z1 - z0); for (let z = z0 + .005; z < z1 - .003; z += .01) bloc('metal', 0, y + .0055 * s, z, .0208, .0046, .0053, { b: .0008 }); };
 let mats;
-export function materiaux() { return mats ??= { metal: matiereArme(44, 45, 48, .75, .46), poly: matiereArme(33, 33, 35, 0, .62), olive: matiereArme(74, 76, 48, .15, .60), fonce: matiereArme(12, 12, 13, .5, .6) }; }
+export function materiaux() { return mats ??= { metal: matiereArme(44, 45, 48, .75, .46), poly: matiereArme(33, 33, 35, 0, .62), olive: matiereArme(74, 76, 48, .15, .60), fonce: matiereArme(12, 12, 13, .5, .6), lame: matiereArme(104, 106, 110, .92, .34, .10), fil: matiereArme(190, 192, 196, 1, .2, .10) }; }
 
 export function fusil() {
   L = {}; const z = x => (x - OX) * K, y = v => (OY - v) * K;
@@ -62,4 +62,21 @@ export function fusil() {
   // vitre et réticule
   const yV = y(254) + .0205, vit = new T.Mesh(new T.PlaneGeometry(.0335, .0305), new T.MeshStandardMaterial({ color: 0x9fc4c8, transparent: true, opacity: .10, roughness: .03, metalness: .9, side: 2, depthWrite: false })); vit.position.set(0, yV - .001, z(860)); g.add(vit); g.userData.yVisee = yV; g.userData.zVisee = z(860); g.userData.bouche = new T.Vector3(0, 0, z(60)); g.userData.ejection = new T.Vector3(.02, y(330), z(850));
   return g;
+}
+
+/** Couteau pliant de combat, d'après 02_Vue_FPS/Armes/Couteau.png. Manche centré à l'origine, lame vers -x, tranchant vers -y. */
+export function couteau() {
+  L = {}; const N = 40, x0 = -.052, Lg = .108, dos = u => .0118 + .0030 * Math.sin(u * 2.2) - Math.max(0, u - .52) ** 1.9 * .040, bas = u => -.0135 - .0022 * Math.sin(u * 3) + Math.max(0, u - .42) ** 2.1 * .058;
+  // coupe : dos épais, plat, émouture, puis fil
+  const coupe = u => { const h = dos(u), b = Math.min(bas(u), h - .0004), e = .0019 * (1 - .55 * u) , H = h - b; return [[h, e * .75], [h - H * .06, e], [b + H * .50, e], [b + H * .10, e * .30], [b, 0]]; };
+  const bande = (mat, i0, i1) => { const p = []; for (let k = 0; k < N; k++) for (let i = i0; i < i1; i++) for (const s of [-1, 1]) { const pt = (u, i) => { const [y, e] = coupe(u)[i]; return [x0 - u * Lg, y, s * e]; }, a = k / N, b = (k + 1) / N, A = pt(a, i), B = pt(b, i), C = pt(b, i + 1), D = pt(a, i + 1); p.push(...(s > 0 ? [A, B, C, A, C, D] : [A, C, B, A, D, C]).flat()); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); add(mat, g, 0); };
+  bande('lame', 0, 3); bande('fil', 3, 4); { const p = []; for (let k = 0; k < N; k++) { const a = k / N, b = (k + 1) / N, [ya, ea] = coupe(a)[0], [yb, eb] = coupe(b)[0], xa = x0 - a * Lg, xb = x0 - b * Lg; p.push(xa, ya, -ea, xb, yb, -eb, xb, yb, eb, xa, ya, -ea, xb, yb, eb, xa, ya, ea); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); add('lame', g, 0); }
+  const lm = materiaux(), pliante = new T.Group(), PX = -.046, PY = .002; for (const k in L) { const me = new T.Mesh(mergeGeometries(L[k]).translate(-PX, -PY, 0), lm[k]); me.castShadow = me.receiveShadow = true; pliante.add(me); } pliante.position.set(PX, PY, 0); L = {};
+  // manche : plaquettes, entretoise, vis, clip
+  const forme = (m, pts, ep, b, z = 0, usure = .3) => { const s = new T.Shape(); s.moveTo(...pts[0]); s.splineThru(pts.slice(1).map(p => new T.Vector2(...p))); s.closePath(); const g = new T.ExtrudeGeometry(s, { depth: ep - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelOffset: -b, bevelSegments: 3, curveSegments: 10 }); g.translate(0, 0, z - (ep - 2 * b) / 2); add(m, g, usure); };
+  const contour = [[-.060, -.0135], [-.062, .000], [-.058, .0135], [-.040, .0155], [-.012, .0140], [.022, .0150], [.050, .0135], [.064, .0060], [.066, -.0060], [.058, -.0150], [.036, -.0120], [.014, -.0150], [-.010, -.0125], [-.030, -.0155], [-.044, -.0190], [-.054, -.0175]];
+  for (const s of [-1, 1]) forme('poly', contour, .0058, .0022, s * .0046, 0); forme('metal', contour.map(([x, y]) => [x * .985, y * .94]), .0036, .0004);
+  for (const [x, y, r] of [[-.046, .002, .0050], [.050, .001, .0030], [.012, .002, .0026]]) for (const s of [-1, 1]) { const g = new T.CylinderGeometry(r, r * 1.05, .0014, 20); g.rotateX(Math.PI / 2); g.translate(x, y, s * .0078); add('metal', g, 0); const h = new T.CylinderGeometry(r * .42, r * .42, .0004, 6); h.rotateX(Math.PI / 2); h.translate(x, y, s * .0087); add('fonce', h, 0); }
+  for (let i = 0; i < 9; i++) for (const s of [-1, 1]) { const g = new T.BoxGeometry(.0012, .017, .0008); g.rotateZ(.35); g.translate(-.028 + i * .0085, 0, s * .0076); add('fonce', g, 0); }
+  const m = materiaux(), g = new T.Group(); for (const k in L) { const me = new T.Mesh(mergeGeometries(L[k]), m[k]); me.castShadow = me.receiveShadow = true; g.add(me); } g.add(pliante); g.userData.ouvrir = o => { pliante.rotation.z = (1 - o) * 2.9; }; return g;
 }

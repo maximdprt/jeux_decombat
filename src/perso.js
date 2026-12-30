@@ -2,13 +2,16 @@
 import * as T from 'three';
 /** dans la version en un seul fichier, les données sont déjà dans la page */
 export const lien = n => globalThis.__fichiers?.[n] ?? `perso/${n}`;
+/** relance un chargement raté au lieu d'abandonner la partie */
+export async function tenace(f, essais = 5) { for (let i = 0; ; i++) try { return await f(); } catch (e) { if (i >= essais - 1) throw e; await new Promise(r => setTimeout(r, 400 * 2 ** i)); } }
+const prendre = (n, t) => tenace(async () => { const r = await fetch(lien(n)); if (!r.ok) throw new Error(n + ' ' + r.status); return r[t](); });
 const TY = { f4: Float32Array, u4: Uint32Array, u1: Uint8Array };
 export async function chargerBin(nom) {
-  const [j, b] = await Promise.all([fetch(lien(nom + '.json')).then(r => r.json()), fetch(lien(nom + '.bin')).then(r => r.arrayBuffer())]);
+  const [j, b] = await Promise.all([prendre(nom + '.json', 'json'), prendre(nom + '.bin', 'arrayBuffer')]);
   const a = {}; for (const [k, d] of Object.entries(j.attributs)) a[k] = { t: new TY[d.t](b, d.debut, d.n), pas: d.pas }; return { a, os: j.os };
 }
 export async function chargerPerso(nom) {
-  const [{ a, os }, tex] = await Promise.all([chargerBin(nom), new T.TextureLoader().loadAsync(lien(nom + '.webp'))]);
+  const [{ a, os }, tex] = await Promise.all([chargerBin(nom), tenace(() => new T.TextureLoader().loadAsync(lien(nom + '.webp')))]);
   tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
   const g = new T.BufferGeometry(); for (const [n, k] of [['position', 'pos'], ['normal', 'nor'], ['uv', 'uvf'], ['uvb', 'uvb'], ['uvs', 'uvs'], ['vue', 'vue'], ['skinWeight', 'jw']]) g.setAttribute(n, new T.BufferAttribute(a[k].t, a[k].pas));
   g.setAttribute('skinIndex', new T.BufferAttribute(new Uint16Array(a.ji.t), 4)); g.setAttribute('norRepos', g.attributes.normal.clone()); g.setIndex(new T.BufferAttribute(a.idx.t, 1));
@@ -33,14 +36,15 @@ function base(m, dir, pole) { const y = dir.clone().normalize(), x = pole.clone(
 const lisse = (v, c, k, dt) => v + (c - v) * (1 - Math.exp(-k * dt));
 
 export class Perso {
-  constructor(tpl, fusil) {
+  constructor(tpl, fusil, lame) {
     this.groupe = new T.Group(); this.os = {}; const noms = Object.keys(tpl.os), bones = noms.map(n => { const o = new T.Bone(); o.name = n; this.os[n] = o; return o; });
     this.repos = {}; for (const n of noms) { const { parent, p } = tpl.os[n]; this.repos[n] = new T.Vector3(...p); if (parent) { const q = tpl.os[parent].p; this.os[n].position.set(p[0] - q[0], p[1] - q[1], p[2] - q[2]); this.os[parent].add(this.os[n]); } else this.os[n].position.set(...p); }
     this.pivot = new T.Group(); this.pivot.add(this.os.bassin); this.groupe.add(this.pivot); this.groupe.updateMatrixWorld(true);
     this.mesh = new T.SkinnedMesh(tpl.g, tpl.m); this.mesh.bind(new T.Skeleton(bones)); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.pivot.add(this.mesh);
     this.hBassin = tpl.os.bassin.p[1]; this.zBassin = tpl.os.bassin.p[2];
     this.porte = new T.Group(); this.os.buste.add(this.porte); if (fusil) { this.fusil = fusil; this.porte.add(fusil); }
-    this.phase = Math.random(); this.k = { vx: 0, vz: 0, bas: 0, glisse: 0, air: 0, vise: 0, recul: 0, touche: 0 }; this.mort = 0; this.t = Math.random() * 9;
+    if (lame) { this.lame = lame; lame.position.set(0, -.095, .030); lame.rotation.set(0, Math.PI / 2, 0); lame.rotation.order = 'YXZ'; this.os.mainD.add(lame); lame.visible = false; }
+    this.phase = Math.random(); this.k = { vx: 0, vz: 0, bas: 0, glisse: 0, air: 0, vise: 0, recul: 0, touche: 0, main: 0, coup: 0 }; this.mort = 0; this.t = Math.random() * 9;
   }
   /** plie un membre à deux os pour que son bout arrive sur la cible (repère du groupe) */
   membre(h, m, bout, cible, pole) {
@@ -82,9 +86,14 @@ export class Perso {
     const basse = Math.min(1, course * (1 - k.vise)) * (1 - k.glisse * .6), P = this.porte;
     P.position.set(-.135 + basse * .06, .055 - basse * .10 + Math.sin(ph * 2) * .012 * m, .36 - basse * .05 - k.recul * .05);
     P.rotation.set(-e.regard * .65 + .02 - basse * .38 - k.recul * .06, Math.PI + .24 + basse * .42, basse * .12, 'YXZ');
+    k.main = lisse(k.main, e.arme === 'couteau' ? 1 : 0, 11, dt); k.coup = Math.max(0, k.coup - dt * 2.3); const C = k.main;
+    if (this.lame) this.lame.visible = C > .5 && this.mort < .8;
+    if (C > .5) { P.position.set(.03, .04, -.21); P.rotation.set(-1.05, 0, 0, 'YXZ'); P.rotation.y = -Math.PI / 2; }                    // le fusil passe dans le dos
     if (this.fusil) this.fusil.visible = this.mort < .55; P.updateWorldMatrix(true, true);
     const inv = new T.Matrix4().copy(this.groupe.matrixWorld).invert(), pt = (x, y, z) => new T.Vector3(x, y, z).applyMatrix4(P.matrixWorld).applyMatrix4(inv);
     const mou = this.mort > .4 ? (this.mort - .4) / .6 : 0;
-    for (const [s, x, y, z, px] of [["D", .045, -.115, .155, -.75], ["G", -.075, -.105, -.13, .55]]) { let cib = pt(x, y, z); if (mou) cib.lerp(new T.Vector3(this.repos['main' + s].x * 1.7, .95, .1).applyMatrix4(m1.makeRotationFromEuler(this.pivot.rotation)), mou); this.membre('bras' + s, 'avantbras' + s, 'main' + s, cib, new T.Vector3(px, -1, -.25)); o['main' + s].rotation.set(s === 'G' ? -.5 : -.25, 0, s === 'G' ? .5 : -.2); }
+    for (const [s, x, y, z, px] of [["D", .045, -.115, .155, -.75], ["G", -.075, -.105, -.13, .55]]) { let cib = pt(x, y, z);
+      if (C > .02) { const cote = s === 'D' ? -1 : 1, sw = Math.sin(ph + (s === 'D' ? 0 : Math.PI)) * m * (.12 + course * .16), co = s === 'D' ? Math.sin(Math.min(1, (1 - k.coup) * 1.6) * Math.PI) * (k.coup > 0 ? 1 : 0) : 0, B = o.buste;
+        const libre = new T.Vector3(cote * (.27 - course * .05) + co * .34, -.10 + course * .06 + Math.abs(sw) * .25 + co * .20, .30 + sw + co * .26 - k.glisse * .1).applyMatrix4(B.matrixWorld).applyMatrix4(inv); cib.lerp(libre, C > .5 ? 1 : C * 2); } if (mou) cib.lerp(new T.Vector3(this.repos['main' + s].x * 1.7, .95, .1).applyMatrix4(m1.makeRotationFromEuler(this.pivot.rotation)), mou); this.membre('bras' + s, 'avantbras' + s, 'main' + s, cib, new T.Vector3(px, -1, -.25)); o['main' + s].rotation.set(s === 'G' ? -.5 : -.25, 0, s === 'G' ? .5 : -.2); }
   }
 }

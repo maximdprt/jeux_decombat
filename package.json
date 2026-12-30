@@ -24,6 +24,7 @@
   },
   "homepage": "https://github.com/maximdprt/jeux_decombat#readme",
   "dependencies": {
+    "peerjs": "^1.5.5",
     "three": "^0.180.0",
     "three-mesh-bvh": "^0.10.1"
   },

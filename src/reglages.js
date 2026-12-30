@@ -9,6 +9,7 @@ export const R = {
   glisseParfaite: 2.6, fenetreParfaite: .22,                      // glisser juste en haut d'un rebord
   murPousse: 5.4, murHaut: 6.5, murFenetre: .16, murPerte: .84,
   grimpe: 4.3, grimpeTemps: .85, accroche: .9, rebordMax: 2.15, marcheHaut: .46,
+  couteau: 1.17,                                                  // on court plus vite couteau en main
   tampon: .11, coyote: .10, graceSol: .07,
 };
 export const AR = {
@@ -16,4 +17,8 @@ export const AR = {
   dispersion: .021, dispersionVise: .0012, dispersionMouvement: .02,
   // recul appris par cœur : [montée, côté] en degrés, balle après balle
   recul: [[.42,.02],[.55,.05],[.6,-.04],[.58,.12],[.5,.18],[.44,.2],[.38,.14],[.34,-.02],[.32,-.16],[.3,-.24],[.28,-.26],[.28,-.2],[.27,-.06],[.27,.1],[.26,.2],[.26,.24],[.25,.2],[.25,.06],[.25,-.1],[.24,-.2],[.24,-.22],[.24,-.12],[.24,.04],[.24,.16],[.24,.2],[.24,.1],[.24,-.06],[.24,-.1]],
+};
+export const COUTEAU = {
+  nom: 'Couteau', portee: 2.15, angle: .30,
+  rapide: { duree: .46, touche: .13, degats: 35 }, lourd: { duree: .95, touche: .43, degats: 75 }, dos: 2,   // dans le dos : dégâts doublés
 };

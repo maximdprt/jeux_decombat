@@ -13,7 +13,7 @@ export function effets(scene, monde) {
   const lum = new T.PointLight(0xffb070, 0, 9); scene.add(lum);
   const nuage = (p, v, d, a, c = 0xb0aaa0) => { const n = nuages[inu++ % nuages.length]; n.s.position.copy(p); n.v.copy(v); n.t = 0; n.d = d; n.a = a; n.s.visible = true; n.s.material.color.set(c); n.s.material.rotation = Math.random() * 6; };
   return {
-    impact(p, n) { q.setFromUnitVectors(Z, n); m.compose(lin.copy(p).addScaledVector(n, .004), q.multiply(new T.Quaternion().setFromAxisAngle(Z, Math.random() * 6)), un.clone().multiplyScalar(.8 + Math.random() * .5)); trous.setMatrixAt(it % NT, m); it++; trous.count = Math.min(it, NT); trous.instanceMatrix.needsUpdate = true;
+    impact(p, n, trouer = true) { if (trouer) { q.setFromUnitVectors(Z, n); m.compose(lin.copy(p).addScaledVector(n, .004), q.multiply(new T.Quaternion().setFromAxisAngle(Z, Math.random() * 6)), un.clone().multiplyScalar(.8 + Math.random() * .5)); trous.setMatrixAt(it % NT, m); it++; trous.count = Math.min(it, NT); trous.instanceMatrix.needsUpdate = true; }
       for (let i = 0; i < 3; i++) nuage(p, n.clone().multiplyScalar(.5 + i * .7).add(new T.Vector3((Math.random() - .5) * .6, Math.random() * .3, (Math.random() - .5) * .6)), .55 + i * .2, .5);
       for (let i = 0; i < 8; i++) { const e = de[ie++ % ND]; e.p.copy(p).addScaledVector(n, .02); e.v.copy(n).multiplyScalar(1.5 + Math.random() * 3.5).add(new T.Vector3((Math.random() - .5) * 3, Math.random() * 2.4, (Math.random() - .5) * 3)); e.t = 0; e.s = .4 + Math.random() * 1.1; } },
     sang(p, d) { for (let i = 0; i < 4; i++) nuage(p, d.clone().multiplyScalar(1.2 * Math.random()).add(new T.Vector3((Math.random() - .5) * .8, Math.random() * .4, (Math.random() - .5) * .8)), .32, .45, 0x6a1410); },

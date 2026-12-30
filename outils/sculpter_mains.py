@@ -59,7 +59,16 @@ def bras(cote):
         pouce = [(.018,-.050,.088),(-.016,-.040,.078),(-.029,-.044,.048),(-.029,-.050,.018)]
         paume = [((.026,-.088,.072),(.017,.036,.030)),((.022,-.062,.080),(.020,.024,.020))]
         poignet, coude, dos = V(.032,-.112,.118), V(.115,-.265,.43), V(1,.1,.1)
-        articulations = [f[0] for f in D]
+    elif cote == 'K':                                                     # poing droit fermé sur le couteau, lame vers la gauche
+        D = [[(x*.96,.029,.006),(x,.021,-.019),(x,-.010,-.023),(x,-.025,-.007),(x*.98,-.021,.009)] for x in (-.031, -.0095, .0115, .0310)]
+        pouce = [(-.036,.004,.052),(-.050,-.006,.024),(-.049,-.019,.000),(-.036,-.026,-.012)]
+        paume = [((.000,.020,.036),(.041,.017,.036)),((-.024,.004,.050),(.018,.019,.026))]
+        poignet, coude, dos = V(.010,.010,.088), V(.105,-.150,.36), V(0,1,.12)
+    elif cote == 'L':                                                     # main gauche ouverte, doigts relâchés
+        D = [[(x,.004,-.040+d),(x*1.14,.005,-.078+d*1.3),(x*1.17,-.009,-.103+d*1.6),(x*1.12,-.026,-.117+d*1.9)] for x, d in ((.031,.003),(.0105,-.002),(-.0105,.001),(-.0300,.011))]
+        pouce = [(.030,-.008,.022),(.053,-.014,-.006),(.063,-.020,-.034),(.062,-.026,-.052)]
+        paume = [((.000,-.001,.000),(.041,.017,.045)),((.022,-.006,.018),(.021,.018,.030))]
+        poignet, coude, dos = V(.000,-.002,.058), V(-.075,-.140,.34), V(0,1,.10)
     else:
         zs = [-.352,-.330,-.308,-.287]
         D = [[(-.040,-.030,z+.006),(-.021,-.050,z),(.014,-.051,z-.002),(.040,-.030,z-.002),(.042,-.006,z)] for z in zs]
@@ -72,7 +81,7 @@ def bras(cote):
         d = 9*np.ones(P.shape[:-1])
         for c, r in paume: d = smin(d, ellips(P, V(*c), r), .014)
         d = smin(d, capsule(P, V(*paume[0][0]), poignet+av*.02, .024, .027), .016)
-        r = [.0102, .0106, .0100, .0088] if cote == 'G' else [.0098, .0104, .0100, .0088]
+        r = [.0102, .0106, .0100, .0088] if cote in 'GKL' else [.0098, .0104, .0100, .0088]
         doigts = 9*np.ones(P.shape[:-1])
         for f, ri in zip(D, r): doigts = np.minimum(doigts, doigt(P, f, ri))
         d = smin(d, doigts, .007)
@@ -108,7 +117,7 @@ def bras(cote):
             mailler(patte, *boite(np.array([bande+perp*.03]), .022), .0012, 2),
             mailler(manche, *boite(np.array([bande, bande+av*L*1.25]), .085), .0042, 3)]
 
-for c in 'DG':
+for c in 'DGKL':
     morceaux = bras(c); T = dict(pos=[], nor=[], mat=[], idx=[]); base = 0
     for q, n, f, m in morceaux: T['pos'].append(q); T['nor'].append(n); T['mat'].append(m[:, None]); T['idx'].append(f+base); base += len(q)
     tete, blob = {}, b''

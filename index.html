@@ -18,19 +18,23 @@ canvas{position:fixed;inset:0;width:100%!important;height:100%!important;display
 h1{font-size:58px;line-height:1;margin:0 0 4px;letter-spacing:.02em;font-weight:700}p{margin:0 0 20px;color:var(--d)}
 .jeu{display:block;width:100%;text-align:left;border:0;border-left:4px solid var(--o);background:#ffffff14;color:inherit;font:inherit;font-size:19px;padding:13px 16px;margin-bottom:8px;cursor:pointer}.jeu small{display:block;font-size:13px;color:var(--d)}.jeu:hover,.jeu:focus-visible{background:var(--o);outline:0}.jeu:hover small,.jeu:focus-visible small{color:#fff}
 .r{display:grid;grid-template-columns:150px 1fr 48px;gap:10px;align-items:center;margin:9px 0;font-size:14px}.r output{text-align:right;font-variant-numeric:tabular-nums}input[type=range]{accent-color:var(--o);width:100%}select{font:inherit;background:#1b1f22;color:inherit;border:1px solid #ffffff30;padding:5px;grid-column:2/4}
+#rejoindre{margin:14px 0 0}#rejoindre label,#partage small{display:block;font-size:13px;color:var(--d);margin-bottom:5px}#rejoindre span,#partage span{display:flex;gap:8px}#menu input:not([type=range]){flex:1;min-width:0;font:inherit;background:#1b1f22;color:inherit;border:1px solid #ffffff30;padding:9px 11px}#rejoindre button,#copier,#retour{font:inherit;background:#ffffff1c;color:inherit;border:0;padding:9px 14px;cursor:pointer}#rejoindre button:hover,#copier:hover,#retour:hover{background:var(--o)}#aideCode{color:#ff9a78}#code{display:block;font-size:46px;line-height:1.1;letter-spacing:.14em;margin-bottom:10px;user-select:all}#etatL{margin:16px 0;color:var(--t)}#etatL.err{color:#ff9a78}[hidden]{display:none!important}
 dl{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:13.5px;margin:18px 0 0;color:var(--d)}dt{color:var(--t)}dd{margin:0}
 #charge{position:fixed;inset:0;display:grid;place-content:center;background:#0c0e10;text-align:center;font-size:18px;padding:20px}#charge.off{display:none}
 </style></head><body>
 <div id="hud"><div id="mal"></div><div id="dir"></div><div id="score"></div><div id="vis"><i></i><i></i><i></i><i></i><i></i></div>
 <svg id="touche" viewBox="0 0 26 26" stroke="currentColor" stroke-width="2.4"><path d="M3 3l6 6M23 3l-6 6M3 23l6-6M23 23l-6-6"/></svg>
 <div id="info"></div><div id="vie"><b>100</b><i><u></u></i></div><div id="vit"></div><div id="mun"><b>28</b><span>AR</span></div></div>
-<div id="menu" class="off"><section><h1>REYN</h1><p>Prototype : Rivet, AR, terrain d'entraînement.</p>
-<button class="jeu" data-mode="cible">Entraînement<small>Rivet bouge mais ne tire pas</small></button>
+<div id="menu" class="off"><section><h1>REYN</h1><p>Prototype : Rivet, AR, couteau, terrain d'entraînement.</p>
+<div id="choix"><button class="jeu" data-mode="cible">Entraînement<small>Rivet bouge mais ne tire pas</small></button>
 <button class="jeu" data-mode="duel">Duel contre Rivet<small>Il riposte, premier à 5</small></button>
+<button class="jeu" id="creer">1 contre 1 avec un pote<small>Crée un code et un lien à lui envoyer</small></button>
+<form id="rejoindre"><label for="saisie">Rejoindre avec un code</label><span><input id="saisie" maxlength="120" autocomplete="off" spellcheck="false" placeholder="Code ou lien"><button>Rejoindre</button></span><small id="aideCode"></small></form></div>
+<div id="ligne" hidden><div id="partage"><small>Code du duel</small><b id="code">·····</b><span><input id="adresse" readonly aria-label="Lien du duel"><button id="copier">Copier le lien</button></span></div><p id="etatL" role="status"></p><button class="jeu" id="entrer" hidden>Entrer sur le terrain<small>Premier à 10</small></button><button id="retour">Retour</button></div>
 <div class="r" style="margin-top:20px"><label for="sens">Sensibilité</label><input id="sens" type="range" min=".2" max="4" step=".05"><output></output></div>
 <div class="r"><label for="fov">Champ de vision</label><input id="fov" type="range" min="75" max="115" step="1"><output></output></div>
 <div class="r"><label for="son">Volume</label><input id="son" type="range" min="0" max="1" step=".05"><output></output></div>
 <div class="r"><label for="qual">Qualité</label><select id="qual"><option value="haut">Haute</option><option value="moyen">Moyenne</option><option value="bas">Basse</option></select></div>
-<dl><dt>ZQSD</dt><dd>bouger, on court tout seul vers l'avant</dd><dt>Maj</dt><dd>marcher</dd><dt>Espace</dt><dd>sauter, repousser un mur</dd><dt>C ou Ctrl</dt><dd>glisser en courant, s'accroupir à l'arrêt ; rappuyer relève</dd><dt>Z contre un mur</dt><dd>escalader puis rester accroché, S lâche</dd><dt>Clics</dt><dd>gauche tirer, droit viser</dd><dt>R</dt><dd>recharger</dd><dt>Échap</dt><dd>menu</dd></dl></section></div>
+<dl><dt>ZQSD</dt><dd>bouger, on court tout seul vers l'avant</dd><dt>Maj</dt><dd>marcher</dd><dt>Espace</dt><dd>sauter, repousser un mur</dd><dt>C ou Ctrl</dt><dd>glisser en courant, s'accroupir à l'arrêt ; rappuyer relève</dd><dt>Z contre un mur</dt><dd>escalader puis rester accroché, S lâche</dd><dt>Clics</dt><dd>gauche tirer, droit viser ; au couteau, coup rapide et coup lourd</dd><dt>1, 2 ou molette</dt><dd>AR, couteau (on court plus vite)</dd><dt>F</dt><dd>inspecter</dd><dt>R</dt><dd>recharger</dd><dt>Échap</dt><dd>menu</dd></dl></section></div>
 <div id="charge">Chargement…</div>
 <script type="module" src="/src/main.js"></script></body></html>

@@ -30,7 +30,7 @@ export class Monde {
   place(p, h) { const c = [], q = p.clone(); this.repousser(q, h, c); return q.distanceToSquared(p) < 4e-4; }
 }
 
-export const entreesVides = () => ({ x: 0, z: 0, sprint: true, saut: false, bas: false, vise: false, lacet: 0 });
+export const entreesVides = () => ({ x: 0, z: 0, sprint: true, saut: false, bas: false, vise: false, lacet: 0, vif: 1 });
 
 export class Joueur {
   constructor(monde, p = new Vector3()) {
@@ -42,7 +42,7 @@ export class Joueur {
   dire(n, d) { this.evts.push([n, d]); }
 
   pas(e, dt) {
-    this.cle = Math.sign(e.x) * 3 + Math.sign(e.z);
+    this.vif = e.vif ?? 1; this.cle = Math.sign(e.x) * 3 + Math.sign(e.z);
     const sx = -Math.sin(e.lacet), sz = -Math.cos(e.lacet);                 // avant
     const wx = sx * e.z - sz * e.x, wz = sz * e.z + sx * e.x, l = Math.hypot(wx, wz);
     const dir = l > .01 ? new Vector3(wx / l, 0, wz / l) : new Vector3();
@@ -78,7 +78,7 @@ export class Joueur {
   lancerGlisse() {
     const v = this.vh; let elan = 0;
     if (this.tRebord < R.fenetreParfaite) { elan = R.glisseParfaite; this.dire('parfait'); }
-    else if (this.tGlisse > R.glisseRecharge) elan = Math.max(0, Math.min(R.glisseElan, R.glisseMaxElan - v));
+    else if (this.tGlisse > R.glisseRecharge) elan = Math.max(0, Math.min(R.glisseElan, R.glisseMaxElan * (this.vif > 1 ? 1.08 : 1) - v));
     const k = (v + elan) / Math.max(v, .1); this.v.x *= k; this.v.z *= k;
     this.glisse = true; this.accroupi = true; this.tapeBas = false; this.tGlisse = 0; this.dire('glisse', v);
   }
@@ -103,6 +103,7 @@ export class Joueur {
     const enAvant = e.z > .1, court = e.sprint && enAvant && !this.accroupi && !e.vise;
     this.elan = court && dir.lengthSq() ? Math.min(1, this.elan + dt / R.monteeSprint) : Math.max(0, this.elan - dt * 5);
     let voulu = this.accroupi ? R.bas : e.vise ? R.vise : court ? R.marche + (R.sprint - R.marche) * (this.elan * (2 - this.elan)) : enAvant ? R.marche : R.cote;
+    if (!this.accroupi && !e.vise) voulu *= e.vif ?? 1;
     if (!dir.lengthSq()) voulu = 0;
     if (this.tSol > R.graceSol) {                                              // petit délai : enchaîner les sauts garde l'élan
       const v = this.vh; const p = Math.max(v, R.arret) * R.friction * dt * (v > R.sprint + .3 ? .55 : 1);
