@@ -13,14 +13,14 @@ export async function chargerBin(nom) {
 }
 /** personnages refaits en volume complet (outils/blender) ; les autres gardent l'ancienne méthode */
 /** liseré qui détache l'adversaire du décor : corail d'origine, jaune ou violet pour les daltoniens (nouvelle direction artistique seulement) */
-export const CONTOUR = { c: { value: new T.Color(0xff405c) }, f: { value: 0 } }; const LISERES = { corail: 0xff405c, jaune: 0xffe23d, violet: 0xb02bff };
+export const CONTOUR = { c: { value: new T.Color(0xff405c) }, f: { value: 0 } }; export const ECLAT = { value: 0 }; const LISERES = { corail: 0xff405c, jaune: 0xffe23d, violet: 0xb02bff };
 export const reglerContour = n => { CONTOUR.c.value.set(LISERES[n] ?? LISERES.corail); CONTOUR.f.value = 1; };
-const liserer = s => { s.uniforms.lisC = CONTOUR.c; s.uniforms.lisF = CONTOUR.f; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform vec3 lisC;uniform float lisF;\nvoid main() {').replace('#include <opaque_fragment>', 'if(lisF>0.){float li=1.-abs(dot(normalize(nonPerturbedNormal),normalize(vViewPosition)));float lo=smoothstep(3.,16.,length(vViewPosition));li=smoothstep(mix(.74,.42,lo),mix(.98,.86,lo),li);outgoingLight=mix(outgoingLight,lisC*1.15,li*mix(.55,.92,lo));}\n#include <opaque_fragment>'); };
-const VOLUME = new Set(['rivet']), VOLUME_DA = new Set(['iris', 'rivet']);
+const liserer = s => { s.uniforms.lisC = CONTOUR.c; s.uniforms.lisF = CONTOUR.f; s.uniforms.ecl = ECLAT; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform vec3 lisC;uniform float lisF;uniform float ecl;\nvoid main() {').replace('#include <opaque_fragment>', 'if(lisF>0.){float li=1.-abs(dot(normalize(nonPerturbedNormal),normalize(vViewPosition)));float lo=smoothstep(3.,16.,length(vViewPosition));li=smoothstep(mix(.74,.42,lo),mix(.98,.86,lo),li);outgoingLight=mix(outgoingLight,lisC*1.15,li*mix(.55,.92,lo));outgoingLight=mix(outgoingLight,vec3(1.,.96,.90),ecl);}\n#include <opaque_fragment>'); };
+const VOLUME = new Set(['rivet']), VOLUME_DA = new Set(['iris', 'rivet', 'nacre', 'mue', 'lumen', 'prisme', 'sirocco', 'sonar', 'sourdine', 'trame']);
 async function chargerVolume(nom, sfx = '_3d') {
-  const [{ h, t }, map, r] = await Promise.all([lireBin(`perso/${nom}${sfx}.bin`), texture(`perso/${nom}${sfx}_c.webp`, true), texture(`perso/${nom}${sfx}_r.webp`)]);
+  const [{ h, t }, map, r, nm] = await Promise.all([lireBin(`perso/${nom}${sfx}.bin`), texture(`perso/${nom}${sfx}_c.webp`, true), texture(`perso/${nom}${sfx}_r.webp`), sfx ? texture(`perso/${nom}${sfx}_n.webp`) : null]);
   const g = geometrie(t, '0'); g.setAttribute('skinIndex', new T.BufferAttribute(t.i0, 4)); g.setAttribute('skinWeight', new T.BufferAttribute(t.w0, 4, true)); g.computeBoundingSphere();
-  const m = new T.MeshStandardMaterial({ map, roughnessMap: r, bumpMap: r, bumpScale: .8, roughness: 1, metalness: 0 }), voile = m.userData.voile = { value: 0 };
+  const m = new T.MeshStandardMaterial({ map, roughnessMap: r, bumpMap: r, bumpScale: .8, roughness: 1, metalness: 0, ...nm && { normalMap: nm, normalScale: new T.Vector2(1.25, 1.25), bumpMap: null } }), voile = m.userData.voile = { value: 0 };
   m.onBeforeCompile = s => { s.uniforms.voile = voile; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float voile;\nvoid main() {\nif(voile>.001&&fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))<voile)discard;'); liserer(s); };
   return { g, m, os: h.os, taille: h.taille };
 }

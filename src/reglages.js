@@ -17,4 +17,14 @@ export const COUTEAU = {
   nom: 'Karambit', portee: 2.15, angle: .30,
   rapide: { duree: .46, touche: .13, degats: 35 }, lourd: { duree: .95, touche: .43, degats: 75 }, dos: 2,
 };
+/** premières valeurs, à régler ensemble en jouant */
+export const POMPE = {
+  nom: 'Pompe', chargeur: 6, cadence: 1.15, degats: 11, tete: 15, plombs: 8, portee: [7, 18, .35], recharge: 2.7, auto: false, vise: .20, marcheVise: .62, zoom: .86, meca: [.22, .62],
+  dispersion: .090, dispersionVise: .064, dispersionMouvement: .012, recul: [[2.6, .12], [2.6, -.15], [2.5, .10]],
+};
+export const SNIPER = {
+  nom: 'Sniper', chargeur: 5, cadence: .82, degats: 95, tete: 200, recharge: 2.8, auto: false, vise: .30, marcheVise: .35, zoom: .26, meca: [.20, 1.05],
+  dispersion: .110, dispersionVise: 0, dispersionMouvement: .05, recul: [[3.2, .2], [3.2, -.2]],
+};
+export const LONGUES = { fusil: AR, pompe: POMPE, sniper: SNIPER };
 export const ARMES = [AR, PISTOLET, COUTEAU];

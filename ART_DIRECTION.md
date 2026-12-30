@@ -2,18 +2,17 @@
 
 Style retenu : compétitif stylisé, lumineux, adulte. Textures simples comme `01_FPS`, volumes comme `02_Marina`, silhouettes comme `03_Agents`. Fil conducteur : cobalt, orange, et les deux barres obliques « // ».
 
-État : phases 1 et 2 seulement (scène témoin). Les autres cartes, agents, armes et menus attendent la validation du rendu.
+État : scène Marina validée dans les grandes lignes, devenue le rendu par défaut. Dix agents, quatre armes, quatre couteaux et tous les pouvoirs sont à ce style. Le menu et la carte Ville restent à refaire.
 
 ## Essayer
 
-- Nouvelle scène : ajouter `?da=marina` à l'adresse.
-- Ancien rendu : la même adresse sans ce mot. Rien n'y change.
-- En local : `npm install`, `npm run dev`, puis `http://localhost:5173/?da=marina`.
+- Le jeu s'ouvre sur la Marina. L'ancien rendu reste là : menu, « Rendu », ou `?da=ancien`.
+- En local : `npm install`, `npm run dev`, puis `http://localhost:5173/`.
 - Comparer les tons : `&ton=neutre` (choisi), `&ton=aces`, `&ton=agx`, `&ton=aucun`.
 
 ## Ce qui ne bouge pas
 
-Le plan `src/arene_plan.js` reste la seule source des collisions. La Marina habille chacun de ses blocs sans en ajouter, en déplacer ni en agrandir. Déplacements, recul, cadence, dégâts, durées, réseau et commandes sont les mêmes fichiers dans les deux versions.
+Le plan `src/arene_plan.js` reste la seule source des collisions. La Marina habille chacun de ses blocs sans en ajouter, en déplacer ni en agrandir. Déplacements, recul et dégâts de l'AR et du pistolet, durées des pouvoirs et commandes sont communs aux deux versions. Seule différence de jeu, demandée le 30/12 : dans la Marina, l'adversaire est 10 % plus grand et ses zones de touche 18 % plus larges.
 
 ## Références et fichiers
 
@@ -21,11 +20,11 @@ Le plan `src/arene_plan.js` reste la seule source des collisions. La Marina habi
 |---|---|---|
 | 01_FPS | Pavés crème et lavande, hôtel corail, pont cobalt, ombres nettes de palmiers, ciel peint, fusil ivoire | `src/marina.js`, `outils/blender/marina/marina.py`, `tex.py`, `ciel.py`, `fusil.py` |
 | 02_Marina | Arcades, balustres, tuiles, bougainvillées, blocs crème à triangle orange, cubes cobalt | `outils/blender/marina/marina.py` |
-| 03_Agents | Silhouettes d'Iris et de Rivet | `public/perso/*_da*`, `src/perso.js` |
-| 04_Capacites | Matières et formes des effets ; aucun pouvoir n'en est déduit | `src/capacites.js` (`fenetreDA`) |
+| 03_Agents | Silhouettes des dix agents | `public/perso/*_da*`, `src/perso.js` |
+| 04_Capacites | Matières et formes des effets ; aucun pouvoir n'en est déduit | `src/pouvoirs_da.js`, `src/portail.js` (Fenêtre d'Iris) |
 | 05_Menu | Couleurs seulement ; la mise en page est reportée après validation | `index.html` |
 | 06_HUD | Portraits, score, plan rond, vie, pouvoirs, munitions | `src/hud_da.js` |
-| 07_Arsenal | Reporté après validation | aucun |
+| 07_Arsenal | AR, pistolet, pompe, précision, quatre couteaux | `outils/blender/marina/armes_da.py`, `src/couteaux.js` |
 
 ## Couleurs (sRGB)
 
@@ -84,13 +83,18 @@ Aucune mesure n'existe encore sur une carte graphique plus faible.
 - Dos et côtés des agents : déduits de la seule vue de face disponible.
 - Contour ennemi : prévu pour l'adversaire ; le jeu n'a pas encore d'alliés.
 
+## Agents : du dessin au volume
+
+1. Volume dense tiré du dessin (`tsg_da.py`, `etapes.py`, `dec1.py`, `dec2.py`), puis allégé à 26 000 triangles (`alleger.py`).
+2. Repères dessin ↔ volume (`reperes_*.py`), peinture projetée, dos déduit (`habiller3.py`, réglages par agent dans `fiches8.py`).
+3. Relief fin du volume dense reporté en carte de normales (`relief.py`).
+4. Squelette, puis séparation bras / corps par coupe minimale dans les creux, trous rebouchés (`squelette_da.py`, `export_perso_da.py`). `pose.py` montre le résultat plié.
+
+## Valeurs à confirmer
+
+Le fusil à pompe et le fusil de précision sont nouveaux : dégâts, cadence et portée (`src/reglages.js`, `POMPE` et `SNIPER`) sont une première proposition, pas une décision.
+
 ## Ressources provisoires
 
-- Pistolet et karambit : modèles réalistes d'avant.
-- Huit agents (Lumen, Nacre, Sirocco, Prisme, Mue, Sourdine, Sonar, Trame) : anciens volumes et anciens portraits.
-- Effets des autres pouvoirs que la Fenêtre d'Iris.
-
-## Ressources 3D à produire
-
-- Pistolet, karambit, puis les armes de la planche 07 que le jeu possède.
-- Vues de dos et de profil des dix agents, pour remplacer le dos déduit.
+- Dos des dix agents : déduit de la vue de face, faute de dessin de dos.
+- Carte Ville et menu : ancien style.
