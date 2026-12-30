@@ -33,7 +33,7 @@ export async function loadHero(name) {
 
 export function heroMaterial(map, rim = 0x000000, rimPower = 0, def = null) {
   const m = def?.v2 ? new THREE.MeshStandardMaterial({ map, aoMap: def.orm, roughnessMap: def.orm, metalnessMap: def.orm, normalMap: def.nor, roughness: 1, metalness: 1, normalScale: new THREE.Vector2(.8, .8), side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ map, roughness: .78, metalness: .05, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: .16 });
-  m.userData.rim = { value: new THREE.Color(rim) }; m.userData.rimP = { value: rimPower };
+  m.userData.rim = { value: new THREE.Color(rim) }; m.userData.rimP = { value: rimPower * (def?.v2 ? .4 : 1) };
   m.onBeforeCompile = s => {
     s.uniforms.uRim = m.userData.rim; s.uniforms.uRimP = m.userData.rimP;
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uRim; uniform float uRimP;')

@@ -63,3 +63,5 @@ kbd{font:600 14px/1 var(--c);background:#0d1115cc;border:1.5px solid #ffffff4d;p
 #charge{position:fixed;inset:0;background:linear-gradient(#12161b99,#12161bee),url(/assets/img/carte_ville.webp) center/cover;display:grid;align-content:end;padding:6vw;gap:14px;font:800 34px/1 var(--t)}#charge i{height:6px;background:var(--orange);width:38%;animation:ch 1.1s infinite alternate ease-in-out}@keyframes ch{to{width:100%}}
 @media (max-width:900px){.accueil,.duo{grid-template-columns:1fr}.accueil .d{min-height:56vh}.heros{grid-template-columns:repeat(4,1fr)}.armes{grid-template-columns:1fr 1fr 1fr}.equipes{grid-template-columns:1fr}.salle{grid-template-columns:1fr auto}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.vitrine.plan{object-fit:contain;object-position:50% 100%;opacity:.55;filter:saturate(.6)}
