@@ -10,10 +10,10 @@ npm test             # vérifier les déplacements
 npm run un-fichier   # fabriquer dist/REYN.html, à ouvrir d'un double-clic
 ```
 
-- `src/reglages.js` : vitesses, saut, glissade, murs, recul, dégâts.
-- `src/physique.js` : déplacements. `src/reseau.js` : duel en ligne par code.
-- `src/persos.js` : noms, passifs, capacités et temps de recharge. `src/capacites.js` : murs, miroirs, pièges, soins, faucon, etc.
-- `src/ville.js` : la place de nuit. `src/decor.js` : terrain d'entraînement.
-- `src/vue.js` et `src/mains.js` : bras, fusil et karambit à la première personne. `src/arme.js` : modèles des armes.
-- `src/perso.js` : animation des personnages. `outils/sculpter_perso.py` les fabrique à partir des vues Face, Profil et Dos, avec une fiche dans `outils/fiches/`.
-- `public/mains/` : modèle de main libre (licence MIT, projet webxr-input-profiles).
+- `src/reglages.js` : armes et réglages. `src/persos.js`, `src/capacites.js` : personnages et capacités.
+- `src/physique.js` : relie le jeu au moteur de déplacement de `src/mouvement/` (valeurs relevées sur Apex Legends).
+- `src/arene_plan.js` : plan de l'arène, commun aux collisions et à Blender. `src/arene.js` : affichage.
+- `src/vue.js`, `src/bras.js` : bras, armes et animations à la première personne.
+- `src/perso.js` : animation des personnages. `src/reseau.js` : duel en ligne par code.
+- `outils/blender/` : scripts Blender (arène et sa lumière, armes, prise des mains, personnage).
+- `CREDITS.md` : auteurs et licences des modèles utilisés.

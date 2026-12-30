@@ -1,5 +1,6 @@
 // Personnages : volume sculpté depuis les planches, peau projetée depuis ces mêmes images, gestes calculés.
 import * as T from 'three';
+import { lireBin, texture, geometrie } from './bras.js';
 /** dans la version en un seul fichier, les données sont déjà dans la page */
 export const lien = n => globalThis.__fichiers?.[n] ?? `perso/${n}`;
 /** relance un chargement raté au lieu d'abandonner la partie */
@@ -10,7 +11,17 @@ export async function chargerBin(nom) {
   const [j, b] = await Promise.all([prendre(nom + '.json', 'json'), prendre(nom + '.bin', 'arrayBuffer')]);
   const a = {}; for (const [k, d] of Object.entries(j.attributs)) a[k] = { t: new TY[d.t](b, d.debut, d.n), pas: d.pas }; return { a, os: j.os, j };
 }
+/** personnages refaits en volume complet (outils/blender) ; les autres gardent l'ancienne méthode */
+const VOLUME = new Set(['rivet']);
+async function chargerVolume(nom) {
+  const [{ h, t }, map, r] = await Promise.all([lireBin(`perso/${nom}_3d.bin`), texture(`perso/${nom}_3d_c.webp`, true), texture(`perso/${nom}_3d_r.webp`)]);
+  const g = geometrie(t, '0'); g.setAttribute('skinIndex', new T.BufferAttribute(t.i0, 4)); g.setAttribute('skinWeight', new T.BufferAttribute(t.w0, 4, true)); g.computeBoundingSphere();
+  const m = new T.MeshStandardMaterial({ map, roughnessMap: r, bumpMap: r, bumpScale: .8, roughness: 1, metalness: 0 }), voile = m.userData.voile = { value: 0 };
+  m.onBeforeCompile = s => { s.uniforms.voile = voile; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float voile;\nvoid main() {\nif(voile>.001&&fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))<voile)discard;'); };
+  return { g, m, os: h.os, taille: h.taille };
+}
 export async function chargerPerso(nom) {
+  if (VOLUME.has(nom)) return chargerVolume(nom);
   const [{ a, os, j }, tex] = await Promise.all([chargerBin(nom), tenace(() => new T.TextureLoader().loadAsync(lien(nom + '.webp')))]);
   tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
   const g = new T.BufferGeometry(), n = a.pos.t.length / 3, P = new Float32Array(n * 3), { lo, hi, uv: U } = j; for (let i = 0; i < n * 3; i++) P[i] = lo[i % 3] + a.pos.t[i] / 65535 * (hi[i % 3] - lo[i % 3]);
