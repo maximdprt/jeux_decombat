@@ -10,7 +10,8 @@ from scipy import ndimage as ndi
 SRC, NOM = sys.argv[1], sys.argv[2]
 FICHE = json.load(open(f'outils/fiches/{NOM}.json'))
 ECH = FICHE['taille_m'] / FICHE['hauteur_px']
-CX, CZ, SOL, CXB = FICHE['centre_face'], FICHE['centre_profil'], FICHE['sol'], FICHE['centre_dos']
+import os
+CX, CZ, SOL = FICHE['centre_face'], FICHE['centre_profil'], FICHE['sol']
 PAS = 5  # pixels par voxel
 
 def detourer(img):
@@ -39,7 +40,18 @@ def etaler(img, m):
     return np.where(m[..., None], r, flou)
 
 vues = {n: cv2.imread(f'{SRC}/{n}.png') for n in ('Face', 'Profil', 'Dos')}
-masques = {n: detourer(i) for n, i in vues.items()}
+def masque(n):
+    f = f'outils/masques/{NOM}_{n.lower()}.png'
+    return cv2.imread(f, 0) > 110 if os.path.exists(f) else detourer(vues[n])
+masques = {n: masque(n) for n in vues}
+def centre_dos():                       # cale le dos, vu en miroir, sur la face
+    f, d = masques['Face'], masques['Dos'][:, ::-1]; meilleur = (-1, 0)
+    for k in range(-90, 91):
+        a, b = max(0, k), max(0, -k); w = min(f.shape[1]-a, d.shape[1]-b)
+        s = (f[:, a:a+w] & d[:, b:b+w]).sum()
+        if s > meilleur[0]: meilleur = (s, k)
+    return d.shape[1]-1-(CX-meilleur[1])
+CXB = FICHE.get('centre_dos') or centre_dos()
 atlas = np.hstack([etaler(vues[n], masques[n]) for n in ('Face', 'Profil', 'Dos')])
 AW, AH = atlas.shape[1], atlas.shape[0]
 OP, OD = vues['Face'].shape[1], vues['Face'].shape[1]+vues['Profil'].shape[1]
@@ -62,7 +74,10 @@ def tranche(vol, k, x0, x1, zc, hd, p):
 # profondeur du corps : bords avant et arrière du profil
 av = np.array([np.where(S[y])[0].min() if S[y].any() else np.nan for y in range(H)])
 ar = np.array([np.where(S[y])[0].max() if S[y].any() else np.nan for y in range(H)])
-sep = {c: np.array([interp(FICHE['separation'][c], y) for y in range(H)]) for c in 'DG'}  # Droite / Gauche du perso
+ok_ = ~np.isnan(av); yy = np.arange(H); av, ar = np.interp(yy, yy[ok_], av[ok_]), np.interp(yy, yy[ok_], ar[ok_])
+if 'arriere' in FICHE: ar = np.minimum(ar, [interp(FICHE['arriere'], y) for y in range(H)])
+bx = FICHE.get('corps_x'); entre = lambda t, y: (np.interp(y, [p[0] for p in t], [p[1] for p in t]), np.interp(y, [p[0] for p in t], [p[2] for p in t]))
+sep = None if bx else {c: np.array([interp(FICHE['separation'][c], y) for y in range(H)]) for c in 'DG'}  # Droite / Gauche du perso
 yb = FICHE['bras_y']
 
 def corps():
@@ -70,7 +85,10 @@ def corps():
     for k, y in enumerate(Y):
         xs = np.where(F[y])[0]
         if not len(xs): continue
-        if yb[0] <= y <= yb[1]:
+        if bx:
+            a, b = entre(bx, y); xs = xs[(xs >= a) & (xs <= b)]
+            if not len(xs): continue
+        elif yb[0] <= y <= yb[1]:
             xs = xs[(xs > sep['D'][y]) & (xs < sep['G'][y])]
             if not len(xs): continue
         zc, hd = (av[y]+ar[y])/2, (ar[y]-av[y])/2
@@ -87,10 +105,26 @@ def bras(c):
     for k, y in enumerate(Y):
         if not yb[0] <= y <= yb[1]: continue
         xs = np.where(F[y])[0]
+        if bx:
+            a, b = entre(FICHE['bras_x'][c], y); xs = xs[(xs >= a) & (xs <= b)]
+            if not len(xs): continue
+            tranche(v, k, xs.min(), xs.max(), interp(FICHE['bras_z'], y), min(46, .49*(xs.max()-xs.min())), 2.2); continue
         marge = interp([[yb[0], 26], [330, 14], [400, 0]], y)   # rentre dans le torse à l'épaule
         xs = xs[xs < sep[c][y]+marge] if c == 'D' else xs[xs > sep[c][y]-marge]
         if not len(xs): continue
         tranche(v, k, xs.min(), xs.max(), interp(FICHE['bras_z'], y), interp(FICHE['bras_epaisseur'][c], y), 2.2)
+    return v
+
+def pan(q):                                # cape, écharpe, nageoires, natte : volumes fins
+    v = np.zeros((len(Y), len(X), len(Z)), np.float32)
+    for k, y in enumerate(Y):
+        if not q['x'][0][0] <= y <= q['x'][-1][0]: continue
+        a, b = entre(q['x'], y)
+        if not q.get('libre'):
+            xs = np.where(F[y])[0]; xs = xs[(xs >= a) & (xs <= b)]
+            if len(xs) < 5: continue
+            a, b = xs.min(), xs.max()
+        zc, hd = entre(q['z'], y); tranche(v, k, a, b, zc, hd, 2.0 if q.get('libre') else 3.0)
     return v
 
 BONES = FICHE['os']                       # nom -> [parent, x, y, z] en pixels
@@ -104,7 +138,11 @@ def rampe(y, a, b): return np.clip((y-a)/(b-a), 0, 1)
 def poids(P, partie):
     w = np.zeros((len(P), len(noms))); x, y = P[:, 0], P[:, 1]
     def met(n, v): w[:, noms.index(n)] += v
-    if partie == 'corps':
+    if partie == 'pan':
+        haut = 1-rampe(y, 330, 520); nat = np.abs(x-CX) < 62; t = (1-rampe(y, 60, 190))*nat
+        met('tete', t); met('buste', (1-t)*haut); met('bassin', (1-t)*(1-haut)*.7)
+        for c, k in (('D', x <= CX), ('G', x > CX)): met('cuisse'+c, (1-t)*(1-haut)*.3*k)
+    elif partie == 'corps':
         # colonne : tête > cou > buste > ventre > bassin
         tete = 1-rampe(y, 128, 158)*1.0
         dans = np.abs(x-CX) < 62
@@ -116,7 +154,7 @@ def poids(P, partie):
         met('tete', tete); met('buste', reste*b); met('ventre', reste*v)
         jambes = reste*h*cuisse; met('bassin', reste*h*(1-cuisse))
         bas = np.where(y > 718, 1.0, .35)
-        ti = rampe(y, 712, 775)*bas; pi = rampe(y, 880, 915)
+        ge = pos['tibiaD'][1]; bas = np.where(y > FICHE['entrejambe']+2, 1.0, .35); ti = rampe(y, ge-33, ge+30)*bas; ch = pos['piedD'][1]; pi = rampe(y, ch-25, ch+10)
         for c, s in (('D', 1-cote), ('G', cote)):
             s = np.where(y > FICHE['entrejambe'], (x > CX) if c == 'G' else (x <= CX), s)
             met('cuisse'+c, jambes*s*(1-ti)); met('tibia'+c, jambes*s*ti*(1-pi)); met('pied'+c, jambes*s*ti*pi)
@@ -130,8 +168,8 @@ def poids(P, partie):
     return w/w.sum(1, keepdims=True)
 
 T = {k: [] for k in 'pos nor uvf uvb uvs vue idx ji jw'.split()}; base = 0
-for partie, vol in (('corps', corps()), ('D', bras('D')), ('G', bras('G'))):
-    vol = ndi.gaussian_filter(vol, (1.1, .9, .9))
+for partie, vol in [('corps', corps()), ('D', bras('D')), ('G', bras('G'))]+[('pan', pan(q)) for q in FICHE.get('pans', [])]:
+    vol = ndi.gaussian_filter(vol, (1.1, .9, .9) if partie != 'pan' else (.8, .6, .6))
     vol = np.pad(vol, 1)
     vs, fs, _, _ = measure.marching_cubes(vol, .5)
     vs = (vs-1)*PAS; P = np.stack([vs[:, 1], vs[:, 0], vs[:, 2]], 1)
@@ -155,15 +193,18 @@ for partie, vol in (('corps', corps()), ('D', bras('D')), ('G', bras('G'))):
     y = P[:, 1]
     ok = np.ones(len(P)) if partie != 'corps' else np.maximum(1-rampe(y, 112, 128), rampe(y, 575, 600))
     if partie == 'D': ok = rampe(y, 300, 345)
+    if partie == 'pan': ok = np.zeros(len(P))
     W4 = poids(P, partie); o = np.argsort(-W4, 1)[:, :4]; w = np.take_along_axis(W4, o, 1); w /= w.sum(1, keepdims=True)
     for k, val in dict(pos=Q, nor=N, uvf=uvf, uvb=uvb, uvs=uvs, vue=ok[:, None], idx=fs+base, ji=o, jw=w).items(): T[k].append(val)
     base += len(Q)
 
 T = {k: np.vstack(v) for k, v in T.items()}
-types = dict(idx='<u4', ji='u1'); blob = b''; tete = {'attributs': {}, 'os': {}}
-for k, v in T.items():
-    a = v.astype(types.get(k, '<f4')); 
-    tete['attributs'][k] = dict(debut=len(blob), n=int(a.size), t=a.dtype.str.strip('|<'), pas=int(v.shape[1])); blob += a.tobytes(); blob += b'\0'*(-len(blob) % 4)
+# fichier compact : positions sur 16 bits, normales et poids sur 8 ; les coordonnées d'image se recalculent
+lo, hi = T['pos'].min(0), T['pos'].max(0)
+R = dict(pos=np.round((T['pos']-lo)/(hi-lo)*65535).astype('<u2'), nor=np.round(T['nor']*127).astype('i1'), vue=np.round(np.clip(T['vue'], 0, 1)*255).astype('u1'), ji=T['ji'].astype('u1'), jw=np.round(T['jw']*255).astype('u1'), idx=T['idx'].astype('<u2' if len(T['pos']) < 65536 else '<u4'))
+blob = b''; tete = dict(attributs={}, os={}, lo=lo.round(5).tolist(), hi=hi.round(5).tolist(), uv=dict(cx=CX, cz=CZ, sol=SOL, ech=ECH, op=OP, od=OD, cxb=int(CXB), l=AW, h=AH), taille=FICHE['taille_m'])
+for k, a in R.items():
+    tete['attributs'][k] = dict(debut=len(blob), n=int(a.size), t=a.dtype.str.strip('|<'), pas=int(a.shape[1])); blob += a.tobytes(); blob += b'\0'*(-len(blob) % 4)
 for n, b in BONES.items(): tete['os'][n] = dict(parent=b[0], p=[round(v, 4) for v in ((b[1]-CX)*ECH, (SOL-b[2])*ECH, (CZ-b[3])*ECH)])
 open(f'public/perso/{NOM}.bin', 'wb').write(blob); json.dump(tete, open(f'public/perso/{NOM}.json', 'w'))
 print(NOM, len(T['pos']), 'sommets', len(T['idx']), 'triangles', len(blob)//1024, 'Ko')

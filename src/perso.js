@@ -5,16 +5,17 @@ export const lien = n => globalThis.__fichiers?.[n] ?? `perso/${n}`;
 /** relance un chargement raté au lieu d'abandonner la partie */
 export async function tenace(f, essais = 5) { for (let i = 0; ; i++) try { return await f(); } catch (e) { if (i >= essais - 1) throw e; await new Promise(r => setTimeout(r, 400 * 2 ** i)); } }
 const prendre = (n, t) => tenace(async () => { const r = await fetch(lien(n)); if (!r.ok) throw new Error(n + ' ' + r.status); return r[t](); });
-const TY = { f4: Float32Array, u4: Uint32Array, u1: Uint8Array };
+const TY = { f4: Float32Array, u4: Uint32Array, u2: Uint16Array, u1: Uint8Array, i1: Int8Array };
 export async function chargerBin(nom) {
   const [j, b] = await Promise.all([prendre(nom + '.json', 'json'), prendre(nom + '.bin', 'arrayBuffer')]);
-  const a = {}; for (const [k, d] of Object.entries(j.attributs)) a[k] = { t: new TY[d.t](b, d.debut, d.n), pas: d.pas }; return { a, os: j.os };
+  const a = {}; for (const [k, d] of Object.entries(j.attributs)) a[k] = { t: new TY[d.t](b, d.debut, d.n), pas: d.pas }; return { a, os: j.os, j };
 }
 export async function chargerPerso(nom) {
-  const [{ a, os }, tex] = await Promise.all([chargerBin(nom), tenace(() => new T.TextureLoader().loadAsync(lien(nom + '.webp')))]);
+  const [{ a, os, j }, tex] = await Promise.all([chargerBin(nom), tenace(() => new T.TextureLoader().loadAsync(lien(nom + '.webp')))]);
   tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
-  const g = new T.BufferGeometry(); for (const [n, k] of [['position', 'pos'], ['normal', 'nor'], ['uv', 'uvf'], ['uvb', 'uvb'], ['uvs', 'uvs'], ['vue', 'vue'], ['skinWeight', 'jw']]) g.setAttribute(n, new T.BufferAttribute(a[k].t, a[k].pas));
-  g.setAttribute('skinIndex', new T.BufferAttribute(new Uint16Array(a.ji.t), 4)); g.setAttribute('norRepos', g.attributes.normal.clone()); g.setIndex(new T.BufferAttribute(a.idx.t, 1));
+  const g = new T.BufferGeometry(), n = a.pos.t.length / 3, P = new Float32Array(n * 3), { lo, hi, uv: U } = j; for (let i = 0; i < n * 3; i++) P[i] = lo[i % 3] + a.pos.t[i] / 65535 * (hi[i % 3] - lo[i % 3]);
+  const u1 = new Float32Array(n * 2), u2 = new Float32Array(n * 2), u3 = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const x = P[i * 3] / U.ech, y = 1 - (U.sol - P[i * 3 + 1] / U.ech) / U.h, z = U.cz - P[i * 3 + 2] / U.ech; u1[i * 2] = (U.cx + x) / U.l; u2[i * 2] = (U.od + U.cxb - x) / U.l; u3[i * 2] = (U.op + z) / U.l; u1[i * 2 + 1] = u2[i * 2 + 1] = u3[i * 2 + 1] = y; }
+  const at = (k, v, s, no) => g.setAttribute(k, new T.BufferAttribute(v, s, no)); at('position', P, 3); at('normal', a.nor.t, 3, true); at('norRepos', a.nor.t, 3, true); at('uv', u1, 2); at('uvb', u2, 2); at('uvs', u3, 2); at('vue', a.vue.t, 1, true); at('skinIndex', a.ji.t, 4); at('skinWeight', a.jw.t, 4, true); g.setIndex(new T.BufferAttribute(a.idx.t, 1));
   const m = new T.MeshStandardMaterial({ map: tex, roughness: .78, metalness: 0, envMapIntensity: .9 });
   m.onBeforeCompile = s => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 uvb;attribute vec2 uvs;attribute float vue;attribute vec3 norRepos;varying vec2 vB;varying vec2 vS;varying vec3 vP;').replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -27,7 +28,7 @@ float relief(vec3 c){return dot(c,vec3(.3,.6,.1));}`)
       .replace('#include <roughnessmap_fragment>', 'float lu=relief(pe); float roughnessFactor=roughness-smoothstep(.02,.22,max(pe.r-pe.g,0.))*.22;')
       .replace('#include <normal_fragment_maps>', `{float h=relief(pe)*.009;vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);vec3 r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec3 gr=sign(dt)*(dFdx(h)*r1+dFdy(h)*r2);vec3 nn=abs(dt)*normal-gr;float ln=dot(nn,nn);if(ln>1e-24&&ln<1e24)normal=nn/sqrt(ln);}`);
   };
-  return { g, m, os };
+  return { g, m, os, taille: j.taille };
 }
 
 const X = new T.Vector3(1, 0, 0), Y = new T.Vector3(0, 1, 0), Z = new T.Vector3(0, 0, 1);
