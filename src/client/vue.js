@@ -57,13 +57,13 @@ export class Vue {
     if (k && G) {
       const mg = U.reperes.prise_chargeur;
       if (!part && mg) { // sortir l'ancien, présenter le neuf, verrouiller, reprendre l'appui
-        const a = seg(k, .06, .18), sort = seg(k, .20, .36), rentre = seg(k, .50, .68), tape = pulse((k - .70) / .10) * .012, fin = seg(k, .76, .95), bas = k < .43 ? sort : 1 - rentre, ox = -bas * .07, oy = -bas * .30 + tape, oz = bas * .09;
+        const a = seg(k, .06, .18), sort = seg(k, .20, .36), rentre = seg(k, .50, .68), tape = pulse((k - .70) / .10) * .012, fin = seg(k, .76, .95), bas = k < .43 ? sort : 1 - rentre, ox = -bas * .10, oy = -bas * .20 + tape, oz = bas * .05;
         pos(pc.chargeur, ox, oy, oz); pc.chargeur.visible = !(k > .37 && k < .49);
         const gp = { p: [mg.x + ox - .062, mg.y + oy - .052, mg.z + oz + .062], q: eul(.75, -.62, .55).toArray() }, cible = this.ent(gp, W.matrix); cible.q.multiply(R90i);
         if (n === 'Pistolet') cible.p.add(V(.01, -.02, -.005)); melange(G, cible, a * (1 - fin)); pG = a * (1 - fin) > .4 ? (k > .36 && k < .5 ? 'poing' : 'soutien') : pG;
         for (const [q, s] of [[.2, 'metal'], [.67, 'metal']]) if (this.kp < q && k >= q) son(s, null, .35, q > .5 ? 1.35 : 1.1);
       } else { // cartouche par cartouche
-        const a = pulse(k), port = V(-.012, -.055, -.115).applyMatrix4(W.matrix), h0 = V(-.10, -.34, -.30), av = seg(k, .18, .62), re = seg(k, .72, 1); const p = h0.clone().lerp(port, av); melange(G, { p: p.clone().add(V(-.045, -.075, .055)), q: eul(.85, -.55, .5).multiply(R90i) }, seg(k, 0, .2) * (1 - re)); this.cart.visible = k > .16 && k < .70; this.cart.position.copy(p).add(V(0, 0, -.01)); this.cart.quaternion.copy(W.quaternion); pG = a > .3 ? 'soutien' : pG;
+        const a = pulse(k), port = V(-.012, -.045, -.17).applyMatrix4(W.matrix), h0 = V(-.10, -.34, -.30), av = seg(k, .18, .62), re = seg(k, .72, 1); const p = h0.clone().lerp(port, av); melange(G, { p: p.clone().add(V(-.045, -.075, .055)), q: eul(.85, -.55, .5).multiply(R90i) }, seg(k, 0, .2) * (1 - re)); this.cart.visible = k > .16 && k < .70; this.cart.position.copy(p).add(V(0, 0, -.01)); this.cart.quaternion.copy(W.quaternion); pG = a > .3 ? 'soutien' : pG;
       }
     }
     this.kp = k;
