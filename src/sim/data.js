@@ -2,10 +2,19 @@
 export const VERSION = 1;
 export const VIE = { pv: 100, bouclier: 100, fleurPv: 25, pierreBouclier: 25, ramassageS: 1.5, repousseS: 18, petaleUltPv: 15 };
 export const MOUV = {
-  rayonM: .35, hautDebout: 1.8, hautAccroupi: 1.15, marche: 4.8, sprint: 7.5, accroupi: 2.6, gravite: 20, saut: 7.07, marcheEscalier: .45,
-  tamponSautS: .12, coyoteS: .09, glisseMin: 6, glisseBoost: 8.5, glisseMaxS: .7, glisseDelaiS: 1.3, murPousse: 5.6, murSaut: 6.6,
-  franchMinM: .5, franchMaxM: 1.4, franchS: .35, superGlideFenetreS: .05, superGlideEcartS: .034, superGlideVitesse: 12.2, superGlideSaut: 3.4,
-  airAccel: 38, airCap: 1.25, vitesseMax: 14.5, chuteLourdeM: 3, receptionS: .3, receptionFacteur: .65, bonusCourseMax: 1.4,
+  rayonM: .35, hautDebout: 1.8, hautAccroupi: 1.15, marcheEscalier: .45, vitesseMax: 14.5, bonusCourseMax: 1.4,
+  // sol : accélérations en m/s²
+  marche: 4.8, sprint: 7.5, accroupi: 2.6, accelSol: 75, freinExces: 13, solGraceS: .05,
+  // saut et chute
+  gravite: 20, saut: 7.07, chuteMax: 38, tamponSautS: .12, coyoteS: .1, chuteLourdeM: 3, receptionS: .3, receptionFacteur: .65,
+  // air : virage en rad/s, tap-strafe = fenêtre de virage serré à chaque changement net de direction
+  airAccel: 38, airCap: 1.25, airVirage: 2, tapS: .1, tapVirage: 6.5, tapDelaiS: .4,
+  // glissade : impulsion au départ, puis recharge ; sans impulsion pendant la recharge
+  glisseMin: 5.8, glisseBoost: 9.4, glisseGainMax: 2.6, glisseMaxS: .95, glisseDelaiS: 1.6, glisseFin: 3.2, glisseFrein: 2, glisseVirage: 1.3, glissePente: 15, glisseDescenteMax: 12.5,
+  // rebond mural : tampon = appui avant le contact, coyote = appui après l'avoir quitté
+  murPorteeM: .14, murHautMinM: .6, murTamponS: .15, murCoyoteS: .15, murAttenteS: .08, murPousse: 5.8, murSaut: 6.8, murRend: .3, murDirige: 1.8, murBloqueS: .12, murMax: 3, murBaisse: .82,
+  // franchissement et super glide (fenêtres avant et après la fin du geste)
+  franchMinM: .5, franchMaxM: 1.6, franchS: .35, franchSortie: 6, superGlideFenetreS: .05, superGlideApresS: .034, superGlideEcartS: .034, superGlideVitesse: 12.2, superGlideSaut: 3.4,
 };
 export const ARMES = {
   Fusil: { nom: 'Fusil', type: 'principale', degats: 20, cadence: 600, chargeur: 30, reserve: 120, rechargeS: 2.1, auto: true, tete: 1.5, porteeM: 120, dispHanche: 1.5, dispVise: .22, dispMouv: 1.1, recul: .42, chute: [30, 65, .7], zoom: 1.35, sortieS: .35 },
@@ -49,6 +58,8 @@ export const HEROS = {
   Trame: { skin: 'Cobra', couleur: 0x5fae3a, vide: true },
 };
 export const NOMS = Object.keys(HEROS), COMPLETS = NOMS.filter(n => !HEROS[n].vide);
+// Héros jouables en partie. Les autres kits restent accessibles à l'entraînement ; ajouter un nom ici suffit à l'ouvrir.
+export const ACTIFS = ['Lumen'];
 export const ULT = { max: 100, parS: 1, parDegat: .04, parSoin: .04 };
 export const MODES = {
   elimination: { nom: 'Élimination', court: '100 kills', taille: 5, score: 100, dureeS: 720, reapS: 3, but: 'La première équipe à 100 éliminations gagne.' },
@@ -57,5 +68,5 @@ export const MODES = {
   duel: { nom: 'Duel', court: 'Duel', taille: 1, manches: 5, mancheS: 90, manche: true, but: 'Une vie par manche. L’hôte règle tout.' },
   entrainement: { nom: 'Entraînement', court: 'Entraînement', taille: 1, score: 0, dureeS: 0, reapS: 1.5, but: 'Testez tout, sans limite ni recharge.' },
 };
-export const DIFF = { facile: { nom: 'Facile', reactS: .62, erreur: 5.2, suivi: 3.2 }, normal: { nom: 'Normal', reactS: .38, erreur: 3, suivi: 5 }, difficile: { nom: 'Difficile', reactS: .22, erreur: 1.7, suivi: 8 } };
+export const DIFF = { facile: { nom: 'Facile', reactS: .62, erreur: 5.2, suivi: 3.2, rebond: .08 }, normal: { nom: 'Normal', reactS: .38, erreur: 3, suivi: 5, rebond: .25 }, difficile: { nom: 'Difficile', reactS: .22, erreur: 1.7, suivi: 8, rebond: .45 } };
 export const chargeur = (arme, heros) => Math.round(ARMES[arme].chargeur * (heros === 'Rivet' ? HEROS.Rivet.passif.chargeur : 1));
