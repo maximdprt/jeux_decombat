@@ -21,11 +21,11 @@ export async function chargerPerso(nom) {
  vB=uvb;vS=uvs; float f=pow(max(norRepos.z+.10,0.),3.),d=pow(max(-norRepos.z+.10,0.),3.),c=pow(abs(norRepos.x),3.)*1.6*vue; vP=vec3(f,d,c)/(f+d+c+1e-5);`);
     s.fragmentShader = s.fragmentShader.replace('#include <map_pars_fragment>', `#include <map_pars_fragment>
 varying vec2 vB;varying vec2 vS;varying vec3 vP;
-vec3 peau(){vec3 w=pow(vP,vec3(2.5));w/=w.x+w.y+w.z+1e-5;return texture2D(map,vMapUv).rgb*w.x+texture2D(map,vB).rgb*w.y+texture2D(map,vS).rgb*w.z;}
+vec3 peau(){vec3 w=pow(max(vP,vec3(0.)),vec3(2.5));w/=w.x+w.y+w.z+1e-5;return texture2D(map,vMapUv).rgb*w.x+texture2D(map,vB).rgb*w.y+texture2D(map,vS).rgb*w.z;}
 float relief(vec3 c){return dot(c,vec3(.3,.6,.1));}`)
       .replace('#include <map_fragment>', 'vec3 pe=peau(); diffuseColor.rgb*=pe*1.12;')
       .replace('#include <roughnessmap_fragment>', 'float lu=relief(pe); float roughnessFactor=roughness-smoothstep(.02,.22,max(pe.r-pe.g,0.))*.22;')
-      .replace('#include <normal_fragment_maps>', `{float h=relief(pe)*.009;vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);vec3 r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec3 gr=sign(dt)*(dFdx(h)*r1+dFdy(h)*r2);normal=normalize(abs(dt)*normal-gr);}`);
+      .replace('#include <normal_fragment_maps>', `{float h=relief(pe)*.009;vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);vec3 r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec3 gr=sign(dt)*(dFdx(h)*r1+dFdy(h)*r2);vec3 nn=abs(dt)*normal-gr;float ln=dot(nn,nn);if(ln>1e-24&&ln<1e24)normal=nn/sqrt(ln);}`);
   };
   return { g, m, os };
 }

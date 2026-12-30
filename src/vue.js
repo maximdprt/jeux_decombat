@@ -13,7 +13,7 @@ uniform sampler2D cuir,toile;varying float vM;varying vec3 vL;varying vec3 vN2;
 vec3 tri(sampler2D t,float e){vec3 w=pow(abs(vN2),vec3(5.));w/=w.x+w.y+w.z;return texture2D(t,vL.zy*e).rgb*w.x+texture2D(t,vL.xz*e).rgb*w.y+texture2D(t,vL.xy*e).rgb*w.z;}`)
       .replace('#include <map_fragment>', 'vec3 tx; float rg; if(vM<.5){tx=tri(cuir,14.)*.62;rg=.47;}else if(vM<1.5){tx=tri(toile,30.);tx=vec3(dot(tx,vec3(.33)))*.34;rg=.85;}else if(vM<2.5){float r=.8+.2*sin(vL.y*2600.)*sin(vL.z*2600.);tx=vec3(.40,.215,.05)*r;rg=.8;}else{tx=tri(toile,11.)*1.0;rg=.92;} diffuseColor.rgb=tx;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=rg-dot(tx,vec3(.33))*.3;')
-      .replace('#include <normal_fragment_maps>', `{float h=dot(tx,vec3(.33))*(vM<.5?.0048:.0013);vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);vec3 r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec3 gr=sign(dt)*(dFdx(h)*r1+dFdy(h)*r2);normal=normalize(abs(dt)*normal-gr);}`);
+      .replace('#include <normal_fragment_maps>', `{float h=dot(tx,vec3(.33))*(vM<.5?.0048:.0013);vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);vec3 r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec3 gr=sign(dt)*(dFdx(h)*r1+dFdy(h)*r2);vec3 nn=abs(dt)*normal-gr;float ln=dot(nn,nn);if(ln>1e-24&&ln<1e24)normal=nn/sqrt(ln);}`);
   }; return m;
 }
 const S = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x), mix = (a, b, t) => a + (b - a) * t;
