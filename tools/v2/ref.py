@@ -2,8 +2,9 @@
 import cv2,numpy as np,sys,json
 CUT='/home/claude/work/cut'; PX=10; W=1300; Hh=1850
 HIP={'Lumen':50,'Nacre':50,'Iris':49.5,'Sirocco':50,'Sonar':49.5,'Rivet':49.5,'Prisme':49.5,'Mue':50,'Sourdine':50,'Trame':50.5}
+MAT={}
 def views(n,zc={}):
-    out={}
+    out={}; MAT[n]={}
     for v in('Face','Dos','Vers-gauche','Vers-droite'):
         q=cv2.imread(f'{CUT}/{n}_{v}.png',-1); m=(q[...,3]>110).astype('uint8')
         k,l,st,_=cv2.connectedComponentsWithStats(m); 
@@ -17,6 +18,7 @@ def views(n,zc={}):
         else:
             r=ys>y1-.035*(y1-y0); c=(xs[r].min()+xs[r].max())/2; c+= (-1 if v=='Vers-gauche' else 1)*zc.get('pied',.045)*-1000/s
         M=np.float32([[s,0,W/2-c*s],[0,s,Hh-y1*s]])
+        MAT[n][v]=M.copy()
         im=cv2.warpAffine(np.dstack([q[...,:3],m*255]),M,(W,Hh),flags=cv2.INTER_CUBIC)
         im[...,3]=np.where(im[...,3]>127,255,0)
         if v=='Face': r=ys<y0+.075*(y1-y0); out['hx']=((xs[r].min()+xs[r].max())/2-c)*s

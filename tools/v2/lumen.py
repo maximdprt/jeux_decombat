@@ -48,7 +48,7 @@ b=p.ajuste(b,F,mx=5,mn=-1.5,base=1.2,sel=b[:,1]<68,vues=('Face','Vers-gauche','V
 b_=b[:,1]<27.5
 for c,sd in(('G',b[:,0]<-3),('D',b[:,0]>-3)): # resserré vers le poignet côtelé
     q=b_&sd; k=np.clip((27.5-b[q,1])/2.5,0,1); d=b[q][:,[0,2]]-ANK[c][[0,2]]; r=np.linalg.norm(d,axis=1); b[np.ix_(q,[0,2])]+=d*((5.0/r-1)*k)[:,None]
-p.ajoute('pantalon',b,F,W,sansZ=46,rug=.86,bosse=1.1)
+p.ajoute('pantalon',b,F,W,sansZ=46,teinte=lambda C,X,N,g:C*(1-np.clip((X[:,1]-66)/8,0,1))[:,None]+np.array([196,208,220.])*np.clip((X[:,1]-66)/8,0,1)[:,None],rug=.86,bosse=1.1)
 for c in 'GD':
     a=np.linspace(0,2*np.pi,161)[:-1]; L=[]
     for t in np.linspace(0,1,12):
@@ -182,7 +182,7 @@ for q in(boucle_(3.4,118.6,2.5,2.0,17.6,.3),boucle_(7.6,122.9,2.1,2.4,17.4,.1,.7
     U,F=tresse(q,.82); p.ajoute('noeud',U,F,'spine_01',mode='couleur',couleur=CO,rug=.6,uv=.8)
 def JW(V_):
     """jupe : bassin en haut, cuisses en bas"""
-    t=np.clip((108-V_[:,1])/45,0,1)*.8; g=np.clip(.5-(V_[:,0]+1.5)/14,0,1); W=np.zeros((len(V_),len(BN))); W[:,0]=1-t; W[:,BN.index('thigh_r')]=t*g; W[:,BN.index('thigh_l')]=t*(1-g); return W
+    t=np.clip((108-V_[:,1])/45,0,1)*.8; g=np.clip(.5-(V_[:,0]+1.5)/14,0,1); W=np.zeros((len(V_),len(BN))); W[:,BN.index('pelvis')]=1-t; W[:,BN.index('thigh_r')]=t*g; W[:,BN.index('thigh_l')]=t*(1-g); return W
 for x,y1 in((5.7,102.6),(8.4,102.2)):
     U,F=tresse(courbe([(x+.4,119,18.6),(x+.1,114,18.3),(x,108,18.1),(x,y1,18.2)],30),.88); p.ajoute('cordon',U,F,JW(U),mode='couleur',couleur=CO,rug=.6,uv=.8)
     yy=np.array([0,.1,.5,.9,2.4,2.8,3.2,3.3]); rr=np.array([.7,1.12,1.2,1.05,1.05,1.2,1.1,.6]); U,F=tube(np.column_stack([np.full(8,x),y1+.2-yy,np.full(8,18.2)]),rr,18); p.ajoute('embout',U,F,JW(U),mode='couleur',couleur=(214,150,96),met=1,rug=.25)
@@ -190,6 +190,7 @@ for x,y1 in((5.7,102.6),(8.4,102.2)):
     for i in range(46):
         r=np.sqrt(rng.random())*1.0;a=rng.random()*6.28; dx,dz=r*np.cos(a),r*np.sin(a); T.append(tube([(x+dx*.8,y1-2.9,18.2+dz*.8),(x+dx*1.15,y1-6,18.2+dz*1.15),(x+dx*1.35,y1-9.6-rng.random()*.9,18.2+dz*1.35)],.17,5))
     U,F=joint(T); p.ajoute('gland',U,F,JW(U),mode='couleur',couleur=(218,112,138),rug=.7,uv=.35)
+MAINP=lambda v,X:v.startswith('Vers')&(X[:,2]>-2)&(X[:,2]<11.5)&(X[:,1]>76)&(X[:,1]<114)
 # --- 8. jupe : panneaux découpés comme sur la planche
 aj=interp([(114.5,13.4),(108,17.4),(100,19.8),(90,22.6),(80,25.6),(70,28.8),(60,30),(42,30)]); zf=interp([(114.5,14.4),(105,15.8),(90,16.9),(75,17.6),(42,17)]); zb=interp([(114.5,-10.6),(100,-12.4),(85,-13.8),(68,-14.4),(42,-13)]); cxj=interp([(114.5,-1.5),(90,-2),(70,-3),(42,-3)])
 def surf(v,A,dec):
@@ -199,12 +200,12 @@ def surf(v,A,dec):
     Zc=(zf(y)+zb(y))/2; r=np.clip(np.abs(x-Zc)/((zf(y)-zb(y))/2+.6),0,.99); q=(1-r**e)**(1/e); s=1 if v=='Vers-gauche' else -1; return np.column_stack([cxj(y)+s*(aj(y)*q+dec),y,x])
 def panneau(nom,poly,v,dec,ep=.45,pas=.9,bord=.36,couleur=CR,ond=.5,**o):
     A,T,nb=remplit(poly,pas); X=surf(v,A,dec); D=np.array(DIR[v],float); b0=np.clip((100-A[:,1])/40,0,1); X+=D*(ond*np.sin(A[:,0]*.55+A[:,1]*.1)*b0)[:,None]
-    T=T if normales(X,T).mean(0)@D>0 else T[:,::-1]; X=p.relief(X,T,.4); n=len(X); U,F,_=epaisseur(X,T,np.zeros((n,1)),ep); p.ajoute(nom,U,F,JW(U),**{**dict(rug=.84,tol=1.6),**o}); U,F=tube(np.vstack([X[:nb],X[:1]])+D*.05,bord,7,False); p.ajoute(nom+'_b',U,F,JW(U),mode='couleur',couleur=couleur,rug=.7)
+    T=T if normales(X,T).mean(0)@D>0 else T[:,::-1]; X=p.relief(X,T,.4); n=len(X); U,F,_=epaisseur(X,T,np.zeros((n,1)),ep); p.ajoute(nom,U,F,JW(U),**{**dict(rug=.84,tol=1.6,hors=MAINP),**o}); U,F=tube(np.vstack([X[:nb],X[:1]])+D*.05,bord,7,False); p.ajoute(nom+'_b',U,F,JW(U),mode='couleur',couleur=couleur,rug=.7)
 # fond de jupe continu
 n=100; t=np.arange(n)/n*2*np.pi; L=[]
 for y in np.linspace(114.6,86,26):
     ec=lambda s_:np.sign(s_)*np.abs(s_)**.87; L.append(np.stack([cxj(y)+(aj(y)-1.3)*ec(np.cos(t)),np.full(n,y)-(np.clip(-np.sin(t),0,1)*8+np.abs(np.cos(t))*8)*(114.6-y)/28,np.where(np.sin(t)>0,zf(y)-1.6-1,1-zb(y)-1.6)*ec(np.sin(t))+1],1))
-U,F=lofte(np.array(L)); F=F if normales(U,F)[300]@(U[300]-[-2,U[300,1],1])>0 else F[:,::-1]; p.ajoute('jupe',U,F,JW(U),rug=.85)
+U,F=lofte(np.array(L)); F=F if normales(U,F)[300]@(U[300]-[-2,U[300,1],1])>0 else F[:,::-1]; p.ajoute('jupe',U,F,JW(U),rug=.85,hors=MAINP)
 RO=(226,164,168)
 F1=[(-13.2,114.5),(-17.5,110),(-20.5,100),(-24,88),(-28,74),(-31.8,65),(-30,62),(-27,66.5),(-20,71.5),(-10,79),(-4,86),(-.8,94),(.2,102),(1,114.5)]
 panneau('F1',F1,'Face',.9)

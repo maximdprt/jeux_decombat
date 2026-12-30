@@ -1,4 +1,3 @@
-import { suit } from './suit.js';
 import { BASE } from './base.js';
 // Personnages riggés dans Blender : chargement, habillage et animation procédurale (IK à deux os).
 import * as THREE from 'three';
@@ -10,7 +9,7 @@ const texLoader = new THREE.TextureLoader();
 export const loadTex = (u, srgb = true) => new Promise((res, rej) => texLoader.load(u, t => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.flipY = false; res(t); }, undefined, rej));
 export const loadGLB = u => new Promise((res, rej) => gltf.load(u, res, undefined, rej));
 
-const cache = new Map(); let rigs = null, rigs2 = null;
+const cache = new Map(); let rigs2 = null;
 // héros v2 : corps modélisé, trois niveaux de détail, matières PBR séparées (peau/tissu et verre)
 const V2 = new Set(['Lumen']), U2 = BASE + 'assets/v2/';
 async function loadV2(name) {
@@ -22,12 +21,7 @@ async function loadV2(name) {
 const verre = new THREE.MeshPhysicalMaterial({ color: 0xd8486f, metalness: .55, roughness: .08, transparent: true, opacity: .82, clearcoat: 1, clearcoatRoughness: .04, envMapIntensity: 1.6, side: THREE.DoubleSide });
 export async function loadHero(name) {
   if (cache.has(name)) return cache.get(name);
-  if (V2.has(name)) { const p = loadV2(name); cache.set(name, p); return p; }
-  const p = (async () => {
-    rigs ||= fetch(BASE + 'assets/perso/rigs.json').then(r => r.json());
-    const [g, map, R] = await Promise.all([loadGLB(`${BASE}assets/perso/${name}.glb`), loadTex(`${BASE}assets/perso/${name}.webp`), rigs]);
-    return { name, scene: g.scene, map, rig: R[name] };
-  })();
+  const p = loadV2(V2.has(name) ? name : 'Lumen'); // un seul corps modélisé pour l'instant
   cache.set(name, p); return p;
 }
 
@@ -53,7 +47,6 @@ export class Hero {
     this.mat = heroMaterial(def.map, opts.rim, opts.rimPower ?? 0, def); this.niveaux = [[]]; this.lod = 0;
     sc.traverse(o => { if (o.isSkinnedMesh) { if (def.v2 && o.name === 'verre') { o.material = verre; o.castShadow = false; } else { this.mesh = o; o.material = this.mat; o.castShadow = true; } o.receiveShadow = !!def.v2; o.frustumCulled = false; this.niveaux[0].push(o); } });
     if (def.v2) for (const i of [1, 2]) this.niveaux.push(Object.entries(def.lods[i]).map(([k, g]) => { const m = new THREE.SkinnedMesh(g, k === 'verre' ? verre : this.mat); m.bind(this.mesh.skeleton, this.mesh.bindMatrix); m.frustumCulled = false; m.castShadow = k !== 'verre'; m.receiveShadow = true; m.visible = false; this.mesh.parent.add(m); return m; }));
-    else this.suit = suit(def, this.mesh);
     if (opts.outline) {
       const om = new THREE.MeshBasicMaterial({ color: opts.outline, side: THREE.BackSide, depthWrite: !def.v2 });
       om.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed=position+normal*.013;'); };
@@ -152,6 +145,6 @@ export class Hero {
     // mort : bascule
     this.inner.rotation.x = -k.dead * 1.45; this.inner.position.y = k.dead * .14;
   }
-  setFade(v) { if (this.vis === v) return; this.vis = v; if (this.suit) this.suit.visible = v >= 1; const t = v < 1; if (this.mat.transparent !== t) { this.mat.transparent = t; this.mat.needsUpdate = true; } this.mat.opacity = v; if (this.outline) this.outline.visible = !t; for (const l of this.niveaux) for (const m of l) m.castShadow = !t && m.material !== verre; this.root.visible = v > .01; }
-  dispose() { this.suit?.material.dispose(); this.mat.dispose(); this.outline?.material.dispose(); this.root.removeFromParent(); }
+  setFade(v) { if (this.vis === v) return; this.vis = v; const t = v < 1; if (this.mat.transparent !== t) { this.mat.transparent = t; this.mat.needsUpdate = true; } this.mat.opacity = v; if (this.outline) this.outline.visible = !t; for (const l of this.niveaux) for (const m of l) m.castShadow = !t && m.material !== verre; this.root.visible = v > .01; }
+  dispose() { this.mat.dispose(); this.outline?.material.dispose(); this.root.removeFromParent(); }
 }
