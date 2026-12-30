@@ -1,4 +1,5 @@
 import { suit } from './suit.js';
+import { BASE } from './base.js';
 // Personnages riggés dans Blender : chargement, habillage et animation procédurale (IK à deux os).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -13,8 +14,8 @@ const cache = new Map(); let rigs = null;
 export async function loadHero(name) {
   if (cache.has(name)) return cache.get(name);
   const p = (async () => {
-    rigs ||= fetch('/assets/perso/rigs.json').then(r => r.json());
-    const [g, map, R] = await Promise.all([loadGLB(`/assets/perso/${name}.glb`), loadTex(`/assets/perso/${name}.webp`), rigs]);
+    rigs ||= fetch(BASE + 'assets/perso/rigs.json').then(r => r.json());
+    const [g, map, R] = await Promise.all([loadGLB(`${BASE}assets/perso/${name}.glb`), loadTex(`${BASE}assets/perso/${name}.webp`), rigs]);
     return { name, scene: g.scene, map, rig: R[name] };
   })();
   cache.set(name, p); return p;

@@ -1,12 +1,13 @@
 import { buildModel } from './weapon-model.js';
+import { BASE } from './base.js';
 // Armes 3D et bras à la première personne.
 import * as THREE from 'three';
 import { loadGLB, loadTex, loadHero } from './rig.js';
 const cache = new Map(); let infoP;
-export const armInfo = () => infoP ||= fetch('/assets/armes/armes.json').then(r => r.json());
+export const armInfo = () => infoP ||= fetch(BASE + 'assets/armes/armes.json').then(r => r.json());
 export async function loadWeapon(id) {
   if (!cache.has(id)) cache.set(id, (async () => {
-    const [g, map, I] = await Promise.all([id.startsWith("Couteaux_") ? loadGLB(`/assets/armes/${id}.glb`) : null, loadTex(`/assets/armes/${id}.webp`), armInfo()]);
+    const [g, map, I] = await Promise.all([id.startsWith("Couteaux_") ? loadGLB(`${BASE}assets/armes/${id}.glb`) : null, loadTex(`${BASE}assets/armes/${id}.webp`), armInfo()]);
     let geo; g?.scene.traverse(o => { if (o.isMesh) geo = o.geometry; });
     const mat = new THREE.MeshStandardMaterial({ map, roughness: .42, metalness: .25, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: .12 });
     // les zones lumineuses et saturées des skins émettent leur propre lumière
@@ -26,7 +27,7 @@ const SL = { // coude, poignet (%, vue de face), demi-largeur %, rayon coude/poi
   Sirocco: [[28.6, 31], [25, 42], 2.6, .06, .042, 0x2f2b28, 0xe08a24], Sonar: [[33, 34], [28.6, 45], 2.4, .06, .043, 0x1c1526, 0x8c4be0], Rivet: [[27, 30], [23.4, 42], 3.3, .076, .05, 0x2f2621, 0xc8622a],
   Prisme: [[32, 31], [29, 43], 2.9, .066, .05, 0x1e222b, 0xc3ccd8], Mue: [[66, 32], [68, 43], 2.4, .06, .044, 0x1d1a1c, 0xe0453f], Sourdine: [[31, 31], [29, 43], 3.2, .082, .048, 0xe6e6e2, 0x6fc3a4], Trame: [[30, 33], [27, 44], 2.5, .06, .044, 0x1d2a17, 0xb89a3e] };
 let hands;
-export function loadHands() { return hands ||= Promise.all(['main_prise', 'main_ouverte', 'main_doigt', 'main_poing', 'main_cadre'].map(async n => { let g; (await loadGLB(`/assets/armes/${n}.glb`)).scene.traverse(o => { if (o.isMesh) g = o.geometry; }); return [n, g]; })).then(a => Object.fromEntries(a)); }
+export function loadHands() { return hands ||= Promise.all(['main_prise', 'main_ouverte', 'main_doigt', 'main_poing', 'main_cadre'].map(async n => { let g; (await loadGLB(`${BASE}assets/armes/${n}.glb`)).scene.traverse(o => { if (o.isMesh) g = o.geometry; }); return [n, g]; })).then(a => Object.fromEntries(a)); }
 function sleeve(cfg) {
   const [E, W, hw, r0, r1] = cfg, N = 14, M = 24, pos = [], uv = [], idx = [], ax = [W[0] - E[0], (W[1] - E[1]) * 1.5], l = Math.hypot(...ax), px = [ax[1] / l, -ax[0] / l / 1.5];
   for (let i = 0; i <= N; i++) { const t = i / N, r = r0 + (r1 - r0) * t + Math.sin(t * 9) * .0025; for (let j = 0; j <= M; j++) { const a = j / M * Math.PI * 2, u = Math.cos(a) * .82; pos.push(Math.cos(a) * r, Math.sin(a) * r, .59 - .54 * t); uv.push((E[0] + ax[0] * t + px[0] * hw * u) / 200, (E[1] + (W[1] - E[1]) * t + px[1] * hw * u) / 200); if (i < N && j < M) { const p = i * (M + 1) + j; idx.push(p, p + M + 1, p + 1, p + 1, p + M + 1, p + M + 2); } } }
