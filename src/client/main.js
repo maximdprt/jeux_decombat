@@ -1,5 +1,5 @@
 import { BASE } from './base.js';
-import '@fontsource/big-shoulders-display/700.css'; import '@fontsource/big-shoulders-display/800.css'; import '@fontsource/big-shoulders-display/900.css'; import '@fontsource/barlow/500.css'; import '@fontsource/barlow/600.css'; import '@fontsource/barlow/700.css'; import './style.css';
+import '@fontsource/big-shoulders-display/latin-700.css'; import '@fontsource/big-shoulders-display/latin-800.css'; import '@fontsource/big-shoulders-display/latin-900.css'; import '@fontsource/barlow/latin-500.css'; import '@fontsource/barlow/latin-600.css'; import '@fontsource/barlow/latin-700.css'; import './style.css';
 import { HEROS, NOMS, COMPLETS, ACTIFS, ARMES, PRINCIPALES, SKINS, MODES, DIFF, VIE, chargeur } from '../sim/data.js';
 import { CARTES } from '../sim/maps.js';
 import { Jeu, QUAL } from './jeu.js'; import { Entrees, ACTIONS, DEFAUT, touche } from './entrees.js'; import { Partie, Invite } from './session.js'; import { lister } from './net.js'; import { initSon, vol, majVol, son } from './son.js'; import { Vitrine } from './vitrine.js';
