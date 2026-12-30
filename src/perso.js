@@ -17,14 +17,16 @@ export async function chargerPerso(nom) {
   const u1 = new Float32Array(n * 2), u2 = new Float32Array(n * 2), u3 = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const x = P[i * 3] / U.ech, y = 1 - (U.sol - P[i * 3 + 1] / U.ech) / U.h, z = U.cz - P[i * 3 + 2] / U.ech; u1[i * 2] = (U.cx + x) / U.l; u2[i * 2] = (U.od + U.cxb - x) / U.l; u3[i * 2] = (U.op + z) / U.l; u1[i * 2 + 1] = u2[i * 2 + 1] = u3[i * 2 + 1] = y; }
   const at = (k, v, s, no) => g.setAttribute(k, new T.BufferAttribute(v, s, no)); at('position', P, 3); at('normal', a.nor.t, 3, true); at('norRepos', a.nor.t, 3, true); at('uv', u1, 2); at('uvb', u2, 2); at('uvs', u3, 2); at('vue', a.vue.t, 1, true); at('skinIndex', a.ji.t, 4); at('skinWeight', a.jw.t, 4, true); g.setIndex(new T.BufferAttribute(a.idx.t, 1));
   const m = new T.MeshStandardMaterial({ map: tex, roughness: .78, metalness: 0, envMapIntensity: .9 });
+  const voile = m.userData.voile = { value: 0 };
   m.onBeforeCompile = s => {
+    s.uniforms.voile = voile;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 uvb;attribute vec2 uvs;attribute float vue;attribute vec3 norRepos;varying vec2 vB;varying vec2 vS;varying vec3 vP;').replace('#include <begin_vertex>', `#include <begin_vertex>
  vB=uvb;vS=uvs; float f=pow(max(norRepos.z+.10,0.),3.),d=pow(max(-norRepos.z+.10,0.),3.),c=pow(abs(norRepos.x),3.)*1.6*vue; vP=vec3(f,d,c)/(f+d+c+1e-5);`);
     s.fragmentShader = s.fragmentShader.replace('#include <map_pars_fragment>', `#include <map_pars_fragment>
-varying vec2 vB;varying vec2 vS;varying vec3 vP;
+uniform float voile;varying vec2 vB;varying vec2 vS;varying vec3 vP;
 vec3 peau(){vec3 w=pow(max(vP,vec3(0.)),vec3(2.5));w/=w.x+w.y+w.z+1e-5;return texture2D(map,vMapUv).rgb*w.x+texture2D(map,vB).rgb*w.y+texture2D(map,vS).rgb*w.z;}
 float relief(vec3 c){return dot(c,vec3(.3,.6,.1));}`)
-      .replace('#include <map_fragment>', 'vec3 pe=peau(); diffuseColor.rgb*=pe*1.12;')
+      .replace('#include <map_fragment>', 'if(voile>.001&&fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))<voile)discard; vec3 pe=peau(); diffuseColor.rgb*=pe*1.12;')
       .replace('#include <roughnessmap_fragment>', 'float lu=relief(pe); float roughnessFactor=roughness-smoothstep(.02,.22,max(pe.r-pe.g,0.))*.22;')
       .replace('#include <normal_fragment_maps>', `{float h=relief(pe)*.009;vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);vec3 r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec3 gr=sign(dt)*(dFdx(h)*r1+dFdy(h)*r2);vec3 nn=abs(dt)*normal-gr;float ln=dot(nn,nn);if(ln>1e-24&&ln<1e24)normal=nn/sqrt(ln);}`);
   };
@@ -41,7 +43,8 @@ export class Perso {
     this.groupe = new T.Group(); this.os = {}; const noms = Object.keys(tpl.os), bones = noms.map(n => { const o = new T.Bone(); o.name = n; this.os[n] = o; return o; });
     this.repos = {}; for (const n of noms) { const { parent, p } = tpl.os[n]; this.repos[n] = new T.Vector3(...p); if (parent) { const q = tpl.os[parent].p; this.os[n].position.set(p[0] - q[0], p[1] - q[1], p[2] - q[2]); this.os[parent].add(this.os[n]); } else this.os[n].position.set(...p); }
     this.pivot = new T.Group(); this.pivot.add(this.os.bassin); this.groupe.add(this.pivot); this.groupe.updateMatrixWorld(true);
-    this.mesh = new T.SkinnedMesh(tpl.g, tpl.m); this.mesh.bind(new T.Skeleton(bones)); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.pivot.add(this.mesh);
+    this.mesh = new T.SkinnedMesh(tpl.g, tpl.m); this.mesh.bind(new T.Skeleton(bones)); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.pivot.add(this.mesh); this.mat = tpl.m;
+    this.radio = new T.SkinnedMesh(tpl.g, new T.MeshBasicMaterial({ color: new T.Color(3, .5, .2), transparent: true, opacity: .5, depthFunc: T.GreaterDepth, depthWrite: false })); this.radio.bind(this.mesh.skeleton, this.mesh.bindMatrix); this.radio.frustumCulled = false; this.radio.visible = false; this.radio.renderOrder = 8; this.pivot.add(this.radio);
     this.hBassin = tpl.os.bassin.p[1]; this.zBassin = tpl.os.bassin.p[2];
     this.porte = new T.Group(); this.os.buste.add(this.porte); if (fusil) { this.fusil = fusil; this.porte.add(fusil); }
     if (lame) { this.lame = lame; lame.position.set(0, -.095, .030); lame.rotation.set(0, Math.PI / 2, 0); lame.rotation.order = 'YXZ'; this.os.mainD.add(lame); lame.visible = false; }
@@ -90,7 +93,7 @@ export class Perso {
     k.main = lisse(k.main, e.arme === 'couteau' ? 1 : 0, 11, dt); k.coup = Math.max(0, k.coup - dt * 2.3); const C = k.main;
     if (this.lame) this.lame.visible = C > .5 && this.mort < .8;
     if (C > .5) { P.position.set(.03, .04, -.21); P.rotation.set(-1.05, 0, 0, 'YXZ'); P.rotation.y = -Math.PI / 2; }                    // le fusil passe dans le dos
-    if (this.fusil) this.fusil.visible = this.mort < .55; P.updateWorldMatrix(true, true);
+    this.mat.userData.voile.value = lisse(this.mat.userData.voile.value, e.voile ? .965 : 0, 7, dt); const cachee = this.mat.userData.voile.value > .4; this.mesh.castShadow = !cachee; if (cachee && this.lame) this.lame.visible = false; if (this.fusil) this.fusil.visible = this.mort < .55 && !cachee; P.updateWorldMatrix(true, true);
     const inv = new T.Matrix4().copy(this.groupe.matrixWorld).invert(), pt = (x, y, z) => new T.Vector3(x, y, z).applyMatrix4(P.matrixWorld).applyMatrix4(inv);
     const mou = this.mort > .4 ? (this.mort - .4) / .6 : 0;
     for (const [s, x, y, z, px] of [["D", .045, -.115, .155, -.75], ["G", -.075, -.105, -.13, .55]]) { let cib = pt(x, y, z);

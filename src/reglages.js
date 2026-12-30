@@ -1,16 +1,15 @@
 // Toutes les valeurs de jeu sont ici. Unités : mètres, secondes.
 export const R = {
   rayon: .34, debout: 1.80, accroupi: 1.20, oeil: 1.66, oeilBas: 1.02,
-  gravite: 19.5, saut: 7.15, vitesseMax: 19,
+  gravite: 19.5, saut: 7.15, vitesseMax: 11.2, vitesseBunny: 12.6,                             // plafond ; le second est réservé à Mue
   marche: 4.5, sprint: 7.4, cote: 4.9, bas: 2.4, vise: 3.2,
   accel: 9.5, friction: 7.5, arret: 2.2, monteeSprint: .38,      // la course se lance, elle n'est pas instantanée
   airCap: 1.15, airAccel: 42, airVirage: .5, airVirageDuree: .45, airCote: 3.4, airCoteAccel: 13, // contrôle en l'air
-  glisseMin: 5.4, glisseElan: 2.7, glisseMaxElan: 10.6, glisseRecharge: 2.0, glisseFrein: 3.1, glisseFin: 3.0, glisseDirige: 5.5,
-  glisseParfaite: 2.6, fenetreParfaite: .22,                      // glisser juste en haut d'un rebord
-  murPousse: 5.4, murHaut: 6.5, murFenetre: .16, murPerte: .84,
+  glisseMin: 5.4, glisseElan: 2.0, glisseMaxElan: 9.6, glisseRecharge: 2.0, glisseFrein: 3.1, glisseFin: 3.0, glisseDirige: 5.5,
+  murPousse: 4.7, murHaut: 6.5, murFenetre: .16, murPerte: .90,       // un seul rebond par mur, voir memeMur
   grimpe: 4.3, grimpeTemps: .85, accroche: .9, rebordMax: 2.15, marcheHaut: .46,
   couteau: 1.17,                                                  // on court plus vite couteau en main
-  tampon: .11, coyote: .10, graceSol: .07,
+  tampon: .11, coyote: .10, graceSol: .07, enchaine: .14, gainBunny: .40,
 };
 export const AR = {
   nom: 'AR', chargeur: 28, cadence: 10.8, degats: 19, tete: 33, recharge: 2.15, viseTemps: .22,

@@ -35,8 +35,11 @@ function plan(mat, x, y, z, l, p, ry = 0) { const g = new T.PlaneGeometry(l, p);
 function bande(x, y, z, l, h, face, inc = 0) { const s = new T.Shape(); s.moveTo(-l / 2, -h / 2); s.lineTo(l / 2, -h / 2); s.lineTo(l / 2 + inc, h / 2); s.lineTo(-l / 2 + inc, h / 2); const g = new T.ShapeGeometry(s); g.rotateY(face); g.translate(x + Math.sin(face) * .006, y, z + Math.cos(face) * .006); ajoute('orange', uvMonde(g)); }
 function grille(x, y, z, l, h, ry) { const g = new T.PlaneGeometry(l, h); const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * l * 9, u.getY(i) * h * 9); g.rotateY(ry); g.translate(x, y, z); ajoute('grillage', g); const c = g.clone(); solide(c); }
 
+export function debut() { for (const k in M) delete M[k]; col = []; }
+export function fin() { const visuels = {}; for (const k in M) visuels[k] = mergeGeometries(M[k].map(g => { if (!g.attributes.uv) uvMonde(g); if (!g.attributes.normal) g.computeVertexNormals(); return g; })); return { visuels, collision: mergeGeometries(col) }; }
+export { boite, tube, platine, plan, grille, ajoute, solide };
 export function construire() {
-  for (const k in M) delete M[k]; col = [];
+  debut();
   const X = 24, Z = 20, PI = Math.PI;
   { const g = new T.PlaneGeometry(X * 2, Z * 2); g.rotateX(-PI / 2); ajoute('sol', uvMonde(g)); solide(g); }
   // --- enceinte
@@ -96,7 +99,7 @@ export function construire() {
   for (const [x, z] of [[-1, -1.5], [6.5, -2.5], [10.2, -6]]) { const pr = (pts, mat) => { const g = new T.LatheGeometry(pts.map(p => new T.Vector2(...p)), 28); g.translate(x, 0, z); ajoute(mat, uvMonde(g)); }; pr([[0, 0], [.38, 0], [.42, .05], [.42, .24], [.36, .34], [.14, .38], [.1, .52], [.1, .6]], 'caoutchouc'); pr([[0, .56], [.24, .58], [.27, .64], [.265, .95], [.275, .97], [.265, 1.0], [.27, 1.35], [.28, 1.37], [.27, 1.4], [.27, 1.72], [.24, 1.8], [0, 1.82]], 'caoutchouc'); for (const h of [.8, 1.18, 1.5]) boite('orange', x + .21, h - .13, z, .14, .24, .2, { fantome: true, b: .03 }); const c = new T.CylinderGeometry(.28, .4, 1.8, 10); c.translate(x, .9, z); solide(c); }
   // --- toits alentour
   { let g0 = 11; const al = () => (g0 = (g0 * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 46; i++) { const a = i / 46 * PI * 2 + al() * .1, d = 46 + al() * 50, x = Math.cos(a) * d, z = Math.sin(a) * d, l = 9 + al() * 12, p = 9 + al() * 10, h = 3 + al() * 7 + (d > 75 ? 5 : 0), ry = Math.round(al()) * PI / 2 + .1 * al(); boite(al() > .5 ? 'facade' : 'facade2', x, -10, z, l, 10 + h, p, { ry, fantome: true, b: .05 }); boite('beton', x, h, z, l + .3, .5, p + .3, { ry, fantome: true }); for (let k = 0; k < 3; k++) boite(k ? 'metal' : 'beton', x + (al() - .5) * l * .6, h + .4, z + (al() - .5) * p * .6, 1 + al() * 2.4, .7 + al() * 1.8, 1 + al() * 2, { ry, fantome: true }); if (al() > .55) { const ax = x + (al() - .5) * 4, az = z + (al() - .5) * 4; tube('metal', [[ax, h, az], [ax, h + 5 + al() * 4, az]], .07, false); for (let k = 0; k < 3; k++) boite('blanc', ax + Math.cos(k * 2.1) * .4, h + 3.6 + al(), az + Math.sin(k * 2.1) * .4, .22, 1.3, .14, { fantome: true, ry: k * 2.1 }); } } }
-  const visuels = {}; for (const k in M) visuels[k] = mergeGeometries(M[k].map(g => { if (!g.attributes.uv) uvMonde(g); if (!g.attributes.normal) g.computeVertexNormals(); return g; }));
-  return { visuels, collision: mergeGeometries(col), depart: new T.Vector3(0, .02, 15), lacet: .25,
+  const { visuels, collision } = fin();
+  return { visuels, collision, nom: 'entrainement', departs: [new T.Vector3(0, .02, 15), new T.Vector3(0, .02, -17)], pierres: [[2, 0, -12], [17, 0, 3], [-10, 4.7, -8], [-13, 0, 14]].map(p => new T.Vector3(...p)), depart: new T.Vector3(0, .02, 15), lacet: .25,
     reperes: [[-1, 6], [6, 1], [11, 2], [15, 4], [7, -8], [0, -8], [-5, -2], [-8, 9], [2, 10], [16, -7]].map(([x, z]) => new T.Vector3(x, .02, z)) };
 }

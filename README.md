@@ -11,7 +11,9 @@ npm run un-fichier   # fabriquer dist/REYN.html, à ouvrir d'un double-clic
 ```
 
 - `src/reglages.js` : vitesses, saut, glissade, murs, recul, dégâts.
-- `src/reseau.js` : duel en ligne par code. `src/vue.js` : mains, fusil et couteau à la première personne.
-- `src/physique.js` : déplacements. `src/decor.js` : terrain. `src/arme.js` : fusil. `src/perso.js` : animation des personnages.
-- `outils/sculpter_perso.py` : fabrique un personnage 3D à partir de ses vues Face, Profil et Dos, avec une fiche dans `outils/fiches/`.
-- `outils/sculpter_mains.py` : fabrique les mains gantées.
+- `src/physique.js` : déplacements. `src/reseau.js` : duel en ligne par code.
+- `src/persos.js` : noms, passifs, capacités et temps de recharge. `src/capacites.js` : murs, miroirs, pièges, soins, faucon, etc.
+- `src/ville.js` : la place de nuit. `src/decor.js` : terrain d'entraînement.
+- `src/vue.js` et `src/mains.js` : bras, fusil et karambit à la première personne. `src/arme.js` : modèles des armes.
+- `src/perso.js` : animation des personnages. `outils/sculpter_perso.py` les fabrique à partir des vues Face, Profil et Dos, avec une fiche dans `outils/fiches/`.
+- `public/mains/` : modèle de main libre (licence MIT, projet webxr-input-profiles).

@@ -1,31 +1,22 @@
 // Vue à la première personne : le fusil a une masse, tout passe par des ressorts.
 import * as T from 'three';
-import { chargerBin, lien, tenace } from './perso.js';
+import { Bras, preparerMains, TENUES } from './mains.js';
 import { fusil, couteau } from './arme.js';
 class Ressort { constructor(k, a) { this.x = 0; this.v = 0; this.k = k; this.a = a; } maj(c, dt) { const n = Math.ceil(dt * 240); for (let i = 0; i < n; i++) { this.v += ((c - this.x) * this.k - this.v * this.a) * dt / n; this.x += this.v * dt / n; } return this.x; } }
-async function matiereMain() {
-  const l = new T.TextureLoader(), [cuir, toile] = await Promise.all(['cuir', 'toile'].map(n => tenace(() => l.loadAsync(lien(n + '.webp'))))); for (const t of [cuir, toile]) { t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; }
-  const m = new T.MeshStandardMaterial({ roughness: .6, envMapIntensity: 1 }); m.onBeforeCompile = s => {
-    s.uniforms.cuir = { value: cuir }; s.uniforms.toile = { value: toile };
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float mat;varying float vM;varying vec3 vL;varying vec3 vN2;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvM=mat;vL=position;vN2=normal;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-uniform sampler2D cuir,toile;varying float vM;varying vec3 vL;varying vec3 vN2;
-vec3 tri(sampler2D t,float e){vec3 w=pow(abs(vN2),vec3(5.));w/=w.x+w.y+w.z;return texture2D(t,vL.zy*e).rgb*w.x+texture2D(t,vL.xz*e).rgb*w.y+texture2D(t,vL.xy*e).rgb*w.z;}`)
-      .replace('#include <map_fragment>', 'vec3 tx; float rg; if(vM<.5){tx=tri(cuir,14.)*.62;rg=.47;}else if(vM<1.5){tx=tri(toile,30.);tx=vec3(dot(tx,vec3(.33)))*.34;rg=.85;}else if(vM<2.5){float r=.8+.2*sin(vL.y*2600.)*sin(vL.z*2600.);tx=vec3(.40,.215,.05)*r;rg=.8;}else{tx=tri(toile,11.)*1.0;rg=.92;} diffuseColor.rgb=tx;')
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=rg-dot(tx,vec3(.33))*.3;')
-      .replace('#include <normal_fragment_maps>', `{float h=dot(tx,vec3(.33))*(vM<.5?.0048:.0013);vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);vec3 r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec3 gr=sign(dt)*(dFdx(h)*r1+dFdy(h)*r2);vec3 nn=abs(dt)*normal-gr;float ln=dot(nn,nn);if(ln>1e-24&&ln<1e24)normal=nn/sqrt(ln);}`);
-  }; return m;
-}
 const S = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x), mix = (a, b, t) => a + (b - a) * t;
 /** suite de poses [temps, x,y,z, rx,ry,rz] */
 function piste(p, t) { if (t <= p[0][0]) return p[0].slice(1); for (let i = 1; i < p.length; i++) if (t < p[i][0]) { const u = S((t - p[i - 1][0]) / (p[i][0] - p[i - 1][0])); return p[i].slice(1).map((v, k) => mix(p[i - 1][k + 1], v, u)); } return p.at(-1).slice(1); }
-export async function creerVue(env) {
+const PRISE_D = { p: [.028, -.076, .112], r: [.30, .10, -1.42] }, PRISE_G = { p: [-.046, -.074, -.205], r: [.30, -.42, 2.62] }, PRISE_K = { p: [0, .020, .082], r: [0, 0, 0] }, PRISE_L = { p: [0, .004, .068], r: [0, 0, 0] };
+export async function creerVue(env, nom = 'rivet') {
+  await preparerMains();
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(52, 1, .01, 6); scene.environment = env; scene.environmentIntensity = 1.0;
   const soleil = new T.DirectionalLight(0xfff0dd, 1.5); soleil.position.set(-.5, 1, .35); scene.add(soleil, soleil.target); const cont = new T.DirectionalLight(0xffa15c, .5); cont.position.set(1, .2, -.4); scene.add(cont);
   soleil.castShadow = true; soleil.shadow.mapSize.set(1024, 1024); Object.assign(soleil.shadow.camera, { left: -.5, right: .5, top: .5, bottom: -.6, near: .1, far: 3 }); soleil.shadow.bias = -.0008; soleil.shadow.normalBias = .002;
   const corps = new T.Group(), arme = fusil(); corps.add(arme); scene.add(corps);
-  const mm = await matiereMain(), mains = {}; for (const c of 'DGKL') { const { a } = await chargerBin('main' + c), g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(a.pos.t, 3)); g.setAttribute('normal', new T.BufferAttribute(a.nor.t, 3)); g.setAttribute('mat', new T.BufferAttribute(a.mat.t, 1)); g.setIndex(new T.BufferAttribute(a.idx.t, 1)); const o = new T.Mesh(g, mm); o.castShadow = o.receiveShadow = true; mains[c] = new T.Group(); mains[c].add(o); if ('DG'.includes(c)) corps.add(mains[c]); }
-  const K = mains.K, Lm = mains.L, lame = couteau(); K.add(lame); K.visible = Lm.visible = false; scene.add(K, Lm);
+  const mains = { G: new T.Group() }, K = new T.Group(), Lm = new T.Group(), lame = couteau(), pivotLame = new T.Group(); corps.add(mains.G); scene.add(K, Lm); { const a = lame.userData.anneau; lame.position.copy(a).negate(); pivotLame.position.copy(a); pivotLame.add(lame); K.add(pivotLame); pivotLame.userData.p0 = pivotLame.position.clone(); }
+  const bras = {}, met = (b, par, q) => { if (b.racine.parent !== par) { par.add(b.racine); b.racine.position.set(...q.p); b.racine.rotation.set(...q.r, 'YXZ'); } };
+  function habiller(n) { for (const c of 'DG') { bras[c]?.liberer(); bras[c] = new Bras(c, n); } } habiller(nom);
+  const EP = { D: new T.Vector3(.215, -.285, .10), G: new T.Vector3(-.215, -.285, .10) }, PO = { D: new T.Vector3(.75, -1, .15), G: new T.Vector3(-.75, -1, .15) };
   // éclair de bouche
   const feu = new T.Group(), tf = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); const g = x.createRadialGradient(64, 64, 0, 64, 64, 62); g.addColorStop(0, '#fffbe9'); g.addColorStop(.18, '#ffd58a'); g.addColorStop(.42, '#ff8a2a55'); g.addColorStop(1, '#ff600000'); x.fillStyle = g; x.beginPath(); for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283, r = i % 2 ? 34 : 42 + (i * 37 % 20); x.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); } x.fill(); return new T.CanvasTexture(c); })();
   const mf = new T.MeshBasicMaterial({ map: tf, transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: 2, color: new T.Color(3, 2.4, 1.8) }); for (let i = 0; i < 3; i++) { const p = new T.Mesh(new T.PlaneGeometry(.10, .10), mf); if (i) { p.scale.set(1.5, .7, 1); p.position.z = -.05; p.rotation.set(i === 1 ? Math.PI / 2 : 0, i === 2 ? Math.PI / 2 : 0, 0); } feu.add(p); } feu.position.copy(arme.userData.bouche); feu.position.z -= .02; arme.add(feu); feu.visible = false; const lf = new T.PointLight(0xffb060, 0, 1.6); lf.position.copy(feu.position); arme.add(lf);
@@ -42,7 +33,7 @@ export async function creerVue(env) {
   function mainsCouteau(dt, j, o, u) {
     const co = u.c, m = u.m, vc = e.vc += (Math.min(1, Math.max(0, (j.vh - 6.2) / 2.2)) * (j.sol && !j.glisse ? 1 : 0) - e.vc) * (1 - Math.exp(-8 * dt));
     //          x     y      z     pitch  yaw   roulis
-    const A = [.142, -.118, -.345, .10, -.38, -.18], B = [-.158, -.138, -.325, .16, -.30, .30];
+    const A = [.128, -.128, -.365, .34, .34, .62], B = [-.150, -.150, -.345, .30, -.30, -.18]; let tour = 0;
     // respiration, pas, inertie de la souris
     const s1 = Math.sin(e.t * 1.3), s2 = Math.sin(e.t * 1.3 - .7); A[1] += s1 * .0022; A[5] += s1 * .012; B[1] += s2 * .0030; B[3] += s2 * .015;
     const pas = Math.sin(u.p), dbl = Math.abs(Math.cos(u.p)); add(A, [pas * .006 * m, -dbl * .010 * m, 0, 0, 0, pas * .02 * m]); add(B, [pas * .006 * m, -dbl * .010 * m, 0, 0, 0, pas * .02 * m]);
@@ -56,24 +47,49 @@ export async function creerVue(env) {
     // escalade et rebord : une main après l'autre
     const M = u.M; if (M > .01) { const h = j.grimpette ? -.6 : Math.sin(e.t * 11); vers(A, [.125, -.075 + h * .085, -.36, .95, .10, -.10], M); vers(B, [-.120, -.070 - h * .095, -.37, 1.10, -.05, .10], M); if (j.grimpette) { const k = j.grimpette.t / j.grimpette.duree; A[1] += (.10 - k * .24) * M; B[1] += (.10 - k * .24) * M; A[3] -= k * 1.0 * M; B[3] -= k * 1.0 * M; } }
     // sortie du couteau : il monte du bas à droite, lame rentrée, puis s'ouvre d'un coup de poignet
-    let ouvert = 1, vif = false; const n = e.entre;
-    if (n < 1) { const r = piste([[0, .10, -.24, .10, -.9, .9, 1.3], [.30, -.012, -.010, .015, .25, .55, .95], [.46, -.018, .012, .012, .30, .40, .85], [.60, .012, .022, -.028, -.12, -.24, -.50], [.76, .004, .006, -.010, .03, -.05, -.10], [1, 0, 0, 0, 0, 0, 0]], n); add(A, r); ouvert = S((n - .44) / .15); if (ouvert >= 1) ouvert = 1 + Math.sin(Math.min(1, (n - .59) / .2) * Math.PI) * .05;
-      add(B, piste([[0, -.10, -.24, .10, -.5, .3, .3], [.35, -.05, -.10, .05, -.2, .2, .2], [.60, .035, .020, .01, .1, -.2, -.25], [1, 0, 0, 0, 0, 0, 0]], n)); if (!e.clac && n > .56) { e.clac = true; o.clac?.(); } } else e.clac = false; if (n < .5) e.clac = false;
+    let vif = false; const n = e.entre;
+    if (n < 1) { add(A, piste([[0, .08, -.26, .12, -.9, .5, .6], [.30, -.010, .015, .015, .30, .25, -.25], [.62, -.004, .022, .005, .22, .12, -.12], [.80, .004, -.008, 0, -.05, 0, .06], [1, 0, 0, 0, 0, 0, 0]], n)); tour = S((n - .22) / .46) * Math.PI * 2; add(B, piste([[0, -.10, -.24, .10, -.5, .3, .3], [.40, -.04, -.08, .05, -.2, .2, .2], [1, 0, 0, 0, 0, 0, 0]], n)); if (!e.clac && n > .60) { e.clac = true; o.clac?.(); } } else e.clac = false; if (n < .5) e.clac = false;
     if (u.parti) { add(A, [.06, -.26, .10, -.7, .5, .5], u.parti); add(B, [-.06, -.26, .10, -.5, .2, .2], u.parti); }
-    // coups
-    if (e.coup) { e.tc += dt; const t = e.tc / e.dc; vif = t < .55; if (t >= 1) e.coup = null; else if (e.coup === 'rapide') {
-        if (e.sens > 0) { add(A, piste([[0, 0, 0, 0, 0, 0, 0], [.17, .060, .075, .060, .10, -.75, -.45], [.30, -.115, .055, -.125, .05, .35, -.10], [.42, -.255, -.020, -.075, .0, 1.05, .25], [.60, -.225, -.055, .010, .0, .85, .30], [1, 0, 0, 0, 0, 0, 0]], t)); add(B, piste([[0, 0, 0, 0, 0, 0, 0], [.25, -.045, -.030, .060, -.2, .1, .2], [.6, -.030, -.020, .040, -.1, .1, .1], [1, 0, 0, 0, 0, 0, 0]], t)); }
-        else { add(A, piste([[0, -.10, 0, .0, 0, .5, .1], [.16, -.235, .080, .030, .15, 1.10, .75], [.30, -.060, .030, -.140, -.05, .10, .45], [.42, .085, -.070, -.090, -.35, -.65, .0], [.60, .075, -.095, .0, -.30, -.50, -.10], [1, 0, 0, 0, 0, 0, 0]], t)); add(B, piste([[0, 0, 0, 0, 0, 0, 0], [.3, .020, .025, .030, .1, -.1, -.2], [1, 0, 0, 0, 0, 0, 0]], t)); }
-      } else { add(A, piste([[0, 0, 0, 0, 0, 0, 0], [.28, .035, .085, .140, .25, -.55, -.35], [.38, .035, .090, .150, .28, -.58, -.38], [.46, -.105, .070, -.215, -.02, -.98, -.08], [.60, -.105, .062, -.200, -.05, -.98, -.02], [.74, -.045, .015, -.020, .05, -.35, -.10], [1, 0, 0, 0, 0, 0, 0]], t)); add(B, piste([[0, 0, 0, 0, 0, 0, 0], [.30, .070, .050, -.050, .15, -.30, -.30], [.46, -.050, -.030, .090, -.2, .2, .3], [.70, -.020, -.010, .040, -.1, .1, .1], [1, 0, 0, 0, 0, 0, 0]], t)); } }
-    // inspection : on montre le plat, on retourne la lame, puis on la referme et on la rouvre
-    if (e.insp >= 0) { const t = e.insp; add(A, piste([[0, 0, 0, 0, 0, 0, 0], [.13, -.075, .070, .010, .10, .32, .22], [.34, -.070, .076, .005, .16, .20, .34], [.47, -.050, .075, -.010, .85, -.30, -.62], [.62, -.045, .080, -.015, .95, -.42, -.55], [.74, -.050, .060, .030, .10, .45, .75], [.86, -.030, .050, .0, -.05, -.10, -.30], [1, 0, 0, 0, 0, 0, 0]], t)); ouvert = t > .74 && t < .90 ? 1 - S((t - .745) / .035) + S((t - .83) / .035) : 1; add(B, piste([[0, 0, 0, 0, 0, 0, 0], [.2, -.03, -.05, .03, -.1, 0, .1], [.85, -.03, -.05, .03, -.1, 0, .1], [1, 0, 0, 0, 0, 0, 0]], t)); if (t > .83 && !e.clac2) { e.clac2 = true; o.clac?.(); } } else e.clac2 = false;
+    // coups : l'épaule arme, la main fouette, le poignet finit le geste, puis tout revient en souplesse
+    e.tors = 0; if (e.coup) { e.tc += dt; const t = e.tc / e.dc; vif = t < .5; if (t >= 1) e.coup = null; else if (e.coup === 'rapide') {
+        if (e.sens > 0) { add(A, piste([[0, 0, 0, 0, 0, 0, 0], [.16, .085, .085, .075, .25, -.70, -.35], [.24, .020, .078, -.050, .10, -.10, -.10], [.32, -.130, .030, -.120, -.05, .70, .25], [.42, -.235, -.045, -.060, -.15, 1.25, .60], [.58, -.215, -.080, .000, -.15, 1.05, .55], [1, 0, 0, 0, 0, 0, 0]], t)); add(B, piste([[0, 0, 0, 0, 0, 0, 0], [.22, .030, .020, -.030, .1, -.1, .1], [.40, -.060, -.030, .080, -.25, .2, -.1], [1, 0, 0, 0, 0, 0, 0]], t)); e.tors = piste([[0, 0], [.16, .5], [.40, -1], [1, 0]], t)[0]; }
+        else { add(A, piste([[0, -.08, 0, 0, 0, .4, .2], [.16, -.225, .070, .035, .10, 1.10, .20], [.25, -.140, .062, -.085, .10, .65, -.10], [.34, .030, .030, -.125, .15, -.10, -.75], [.44, .115, -.030, -.050, .10, -.55, -1.05], [.60, .090, -.055, .005, .05, -.40, -.70], [1, 0, 0, 0, 0, 0, 0]], t)); add(B, piste([[0, 0, 0, 0, 0, 0, 0], [.30, -.040, .020, .040, -.1, .15, -.1], [1, 0, 0, 0, 0, 0, 0]], t)); e.tors = piste([[0, 0], [.16, -.6], [.40, .9], [1, 0]], t)[0]; }
+      } else { add(A, piste([[0, 0, 0, 0, 0, 0, 0], [.24, .045, .150, .120, .95, -.10, -.35], [.36, .050, .165, .130, 1.05, -.12, -.40], [.45, -.080, .010, -.190, -.45, .18, .10], [.52, -.095, -.055, -.150, -.80, .22, .20], [.66, -.070, -.060, -.060, -.45, .15, .15], [1, 0, 0, 0, 0, 0, 0]], t)); add(B, piste([[0, 0, 0, 0, 0, 0, 0], [.32, .055, .075, -.085, .35, -.2, .2], [.48, -.035, -.045, .085, -.3, .2, -.1], [1, 0, 0, 0, 0, 0, 0]], t)); e.tors = piste([[0, 0], [.34, .8], [.50, -1.2], [1, 0]], t)[0]; } }
+    // inspection : on montre la lame, trois tours autour de l'index, puis retour en garde
+    if (e.insp >= 0) { const t = e.insp; add(A, piste([[0, 0, 0, 0, 0, 0, 0], [.14, -.075, .055, .000, .10, .30, -.35], [.32, -.070, .060, -.005, .20, .75, -.10], [.44, -.055, .070, .000, .30, .10, -.55], [.74, -.050, .072, .000, .28, .05, -.50], [.86, -.020, .020, 0, .0, -.05, .10], [1, 0, 0, 0, 0, 0, 0]], t)); tour = S((t - .46) / .28) * Math.PI * 6; add(B, piste([[0, 0, 0, 0, 0, 0, 0], [.2, -.03, -.05, .03, -.1, 0, .1], [.85, -.03, -.05, .03, -.1, 0, .1], [1, 0, 0, 0, 0, 0, 0]], t)); if (t > .74 && !e.clac2) { e.clac2 = true; o.clac?.(); } } else e.clac2 = false;
     add(A, [u.sx, u.sy + u.ch * .055, 0, u.rx * 1.1 + u.ch * .16, u.ry * 1.1, u.rz], 1); add(B, [u.sx * 1.25, u.sy * 1.25 + u.ch * .075, 0, u.rx * 1.3 + u.ch * .2, u.ry * 1.3, u.rz * 1.2], 1);
     // les ressorts lient les poses entre elles ; ils se tendent pendant un coup pour rester secs
     if (!pose || (n < .02 && !u.parti)) { A.forEach((v, i) => { dK[i].x = v; dK[i].v = 0; }); B.forEach((v, i) => { dL[i].x = v; dL[i].v = 0; }); pose = true; } for (const r of dK) { r.k = vif || n < 1 ? 1900 : 420; r.a = vif || n < 1 ? 74 : 34; } A.forEach((v, i) => { A[i] = dK[i].maj(v, dt); }); B.forEach((v, i) => { B[i] = dL[i].maj(v, dt); });
-    K.position.set(A[0], A[1], A[2]); K.rotation.set(A[3], A[4], A[5], 'YXZ'); Lm.position.set(B[0], B[1], B[2]); Lm.rotation.set(B[3], B[4], B[5], 'YXZ'); lame.userData.ouvrir(ouvert);
+    K.position.set(A[0], A[1], A[2]); K.rotation.set(A[3], A[4], A[5], 'YXZ'); Lm.position.set(B[0], B[1], B[2]); Lm.rotation.set(B[3], B[4], B[5], 'YXZ'); pivotLame.rotation.y = -tour; const tr = tour % (Math.PI * 2) > .05 && tour % (Math.PI * 2) < 6.2; bras.D.poser(tr ? 'pointe' : 'poing', 1 - Math.exp(-(tr ? 26 : 34) * dt)); bras.G.poser(u.M > .4 ? 'tendue' : vc > .5 ? 'serre' : air > .5 ? 'tendue' : 'ouverte', 1 - Math.exp(-9 * dt));
   }
+  // gestes des capacités : [durée, mains prises, pistes]. La main gauche quitte le fusil ; à deux mains, l'arme descend.
+  const GESTES = {
+    lancer: { d: .62, G: [[0, -.16, -.26, -.30, .4, -.2, -.3], [.26, -.10, -.06, -.26, .95, -.10, -.2], [.44, -.06, -.02, -.50, .30, .0, -.1], [.66, -.07, -.05, -.48, .15, .0, -.1], [1, -.18, -.30, -.28, .2, -.2, -.3]], pG: [[0, 'poing'], [.34, 'tendue']] },
+    paume: { d: .80, G: [[0, -.18, -.28, -.28, .2, -.2, -.2], [.26, -.10, -.05, -.42, 1.30, -.05, .0], [.70, -.09, -.04, -.45, 1.35, -.05, .0], [1, -.18, -.30, -.28, .2, -.2, -.2]], pG: [[0, 'ouverte'], [.15, 'tendue']] },
+    sol: { d: .90, G: [[0, -.16, -.26, -.30, .3, -.2, -.2], [.30, -.09, -.10, -.42, .10, -.1, .1], [.55, -.07, -.21, -.46, -.55, .0, .1], [.75, -.07, -.21, -.46, -.55, .0, .1], [1, -.18, -.32, -.28, .1, -.2, -.2]], pG: [[0, 'ouverte'], [.3, 'tendue']] },
+    ecraser: { d: .70, G: [[0, -.18, -.28, -.28, .2, -.2, -.2], [.22, -.08, -.04, -.46, .5, .0, -.5], [.45, -.09, -.06, -.38, .8, -.1, -1.2], [.70, -.09, -.06, -.38, .8, -.1, -1.2], [1, -.18, -.30, -.28, .2, -.2, -.2]], pG: [[0, 'tendue'], [.32, 'poing']] },
+    poignet: { d: .95, deux: 1, G: [[0, -.20, -.32, -.26, .2, -.5, .0], [.28, -.035, -.115, -.36, .35, -1.05, .35], [.76, -.035, -.110, -.36, .35, -1.05, .35], [1, -.20, -.34, -.26, .2, -.5, .0]], D: [[0, .20, -.32, -.24, .2, .4, .2], [.30, .115, -.050, -.32, -.35, .95, .25], [.42, .062, -.082, -.345, -.42, 1.0, .25], [.52, .100, -.058, -.325, -.36, .95, .25], [.62, .062, -.082, -.345, -.42, 1.0, .25], [.76, .110, -.050, -.32, -.3, .9, .2], [1, .20, -.34, -.24, .2, .4, .2]], pG: [[0, 'serre'], [.2, 'poing']], pD: [[0, 'pointe']] },
+    cadre: { d: 1.0, deux: 1, G: [[0, -.22, -.30, -.28, .3, -.3, .2], [.30, -.105, -.085, -.43, 1.25, -.05, .10], [.75, -.095, -.080, -.47, 1.25, -.05, .10], [1, -.20, -.32, -.28, .3, -.3, .2]], D: [[0, .22, -.24, -.28, .3, .3, .2], [.30, .105, .070, -.43, 1.25, 3.10, .05], [.75, .095, .065, -.47, 1.25, 3.10, .05], [1, .20, -.30, -.28, .3, .6, .2]], pG: [[0, 'cadre']], pD: [[0, 'cadre']] },
+    plumes: { d: 5.5, deux: 1, tenu: 1, G: [[0, -.20, -.32, -.26, .2, -.3, .0], [.06, -.045, -.125, -.50, .06, .05, .15], [.95, -.045, -.125, -.50, .06, .05, .15], [1, -.20, -.34, -.26, .2, -.3, .0]], D: [[0, .20, -.32, -.22, .2, .4, .2], [.07, .055, -.165, -.27, .40, .85, -2.2], [.95, .055, -.165, -.27, .40, .85, -2.2], [1, .20, -.34, -.22, .2, .4, .2]], pG: [[0, 'serre'], [.05, 'poing']], pD: [[0, 'serre']] },
+  };
+  const eG = Array.from({ length: 6 }, () => new Ressort(620, 44)), eD = Array.from({ length: 6 }, () => new Ressort(620, 44)); let ge = null; const libG = new T.Group(), libD = new T.Group(); scene.add(libG, libD);
+  function gestes(dt, tenu, o) {
+    if (ge) { ge.t += dt / ge.g.d; if (ge.t >= 1) ge = null; }
+    const g = ge?.g, t = ge?.t ?? 0, pris = (T_, liste) => { let n = liste[0][1]; for (const [u, x] of liste) if (t >= u) n = x; return n; };
+    if (g?.deux) { const q = S(Math.min(1, t * g.d / .16)) * (1 - S((t - 1 + .16 / g.d) / (.16 / g.d))); corps.position.y -= q * .34; corps.rotation.x -= q * .8; K.position.y -= q * .34; Lm.position.y -= q * .34; e.occupe = q; } else e.occupe = 0;
+    const suit = (gr, re, P, neuf) => { P.forEach((v, i) => { if (neuf) { re[i].x = v; re[i].v = 0; } P[i] = re[i].maj(v, dt); }); gr.position.set(P[0], P[1], P[2]); gr.rotation.set(P[3], P[4], P[5], 'YXZ'); };
+    if (g) { const P = piste(g.G, t); P[1] += Math.sin(e.t * 2) * .003 + (g.tenu ? (e.reculP = (e.reculP ?? 0) * Math.exp(-11 * dt)) * .03 : 0); if (g.tenu) P[2] += (e.reculP ?? 0) * .07; suit(libG, eG, P, ge.neuf); met(bras.G, libG, { p: [0, 0, 0], r: [0, 0, 0] }); bras.G.poser(pris(t, g.pG), 1 - Math.exp(-22 * dt)); }
+    else if (tenu) { met(bras.G, mains.G, PRISE_G); bras.G.poser(o.rech > .12 && o.rech < .66 ? 'chargeur' : o.rech > .7 && o.rech < .85 ? 'serre' : 'gardemain', 1 - Math.exp(-20 * dt)); } else met(bras.G, Lm, PRISE_L);
+    if (g?.D) { const P = piste(g.D, t); suit(libD, eD, P, ge.neuf); met(bras.D, libD, { p: [0, 0, 0], r: [0, 0, 0] }); bras.D.poser(pris(t, g.pD), 1 - Math.exp(-22 * dt)); } else if (tenu) { met(bras.D, corps, PRISE_D); bras.D.poser(o.tire ? 'detente' : 'poignee', 1 - Math.exp(-30 * dt)); } else met(bras.D, K, PRISE_K);
+    if (ge) ge.neuf = false; for (const c of 'DG') { bras[c].racine.visible = true; bras[c].maj(scene, EP[c], PO[c]); }
+  }
+  // les cinq plumes de Nacre, en éventail au bout du poing
+  const eventail = new T.Group(); { const s = new T.Shape(); s.moveTo(0, -.10); s.bezierCurveTo(.012, -.05, .017, .05, 0, .12); s.bezierCurveTo(-.017, .05, -.012, -.05, 0, -.10); const gp = new T.ExtrudeGeometry(s, { depth: .001, bevelEnabled: true, bevelThickness: .0015, bevelSize: .0015, bevelSegments: 2 }); gp.rotateX(-Math.PI / 2); gp.translate(0, 0, -.10); const mp = new T.MeshStandardMaterial({ color: 0xe0a83c, metalness: .9, roughness: .28, emissive: 0xc07a10, emissiveIntensity: .55 }); for (let i = 0; i < 5; i++) { const f = new T.Mesh(gp, mp); f.rotation.set(.62, (2 - i) * .27, (2 - i) * -.18, 'YXZ'); eventail.add(f); } } eventail.visible = false; scene.add(eventail);
   return {
-    scene, cam, K, Lm, lame, arme, e, corps,
+    eventail, nPlumes: 0,
+    ambiance(en, nuit) { scene.environment = en; scene.environmentIntensity = nuit ? 1.5 : 1; soleil.color.set(nuit ? 0x9db4e6 : 0xfff0dd); soleil.intensity = nuit ? 1.1 : 1.5; cont.color.set(nuit ? 0xff9a55 : 0xffa15c); cont.intensity = nuit ? 1.0 : .5; },
+    geste(n) { ge = { g: GESTES[n], n, t: 0, neuf: true }; e.insp = -1; }, finGeste() { if (ge?.g.tenu) ge.t = Math.max(ge.t, .95); }, get enGeste() { return ge?.n; }, get mainsPrises() { return !!ge?.g.deux; }, tirerPlume() { e.reculP = 1; },
+    scene, cam, K, Lm, lame, bras, habiller, arme, e, corps,
     tirer() { r.rec.v += 1.05 * (1 - e.vise * .45); r.recR.v += 1.5 * (1 - e.vise * .62); r.recT.v += (Math.random() - .5) * 2.4 * (1 - e.vise * .6); e.feu = .045; feu.rotation.z = Math.random() * 6; feu.scale.setScalar(.75 + Math.random() * .6); },
     /** 0 : fusil, 1 : couteau */
     prendre(n) { if (n === e.voulue) return false; e.voulue = n; e.sort = 0; e.coup = null; e.insp = -1; return true; },
@@ -107,7 +123,7 @@ export async function creerVue(env) {
       if (tenu) { const en = 1 - S(e.entre), q = Math.max(en, parti); y -= q * .26; a -= q * .75; b += q * .35; z += q * .05;
         if (e.insp >= 0) { const t = e.insp, i = S(t / .16) * (1 - S((t - .84) / .16)), d = S((t - .42) / .16); x += i * mix(-.05, -.02, d); y += i * mix(.035, .02, d); z += i * -.05; g += i * mix(.85, -.75, d); b += i * mix(.55, -.35, d); a += i * .12 + i * Math.sin(t * 9) * .02; } }
       else mainsCouteau(dt, j, o, { p, m, c, sx, sy, rx, ry, rz, ch, resp, parti, M });
-      corps.position.set(x, y, z); corps.rotation.set(a, b, g, 'YXZ');
+      corps.position.set(x, y, z); corps.rotation.set(a, b, g, 'YXZ'); gestes(dt, tenu, o); eventail.visible = this.nPlumes > 0 && ge?.n === 'plumes'; if (eventail.visible) { const k = S(ge.t / .06); e.reculP = Math.max(0, (e.reculP ?? 0) - dt * 6); eventail.position.set(-.045 + sx, -.085 - (1 - k) * .25 + sy, -.50 + e.reculP * .03); eventail.children.forEach((f, i) => { f.visible = i < this.nPlumes; }); }
       ret.visible = e.vise > .55; ret.material.opacity = S((e.vise - .55) / .4);
       e.feu -= dt; feu.visible = e.feu > 0; lf.intensity = feu.visible ? .35 : 0; const taille = V * .55; feu.children.forEach(o => o.material.opacity = 1 - taille);
     },
