@@ -1,5 +1,6 @@
 """Panorama lointain de la Zone, calculé une fois avec Cycles : falaises, cascades, forêt, sommets, anneau brisé.
-python tools/v2/decor_pano_zone.py SORTIE_DOSSIER PBR_DOSSIER [largeur] [echantillons]
+python tools/v2/decor_pano_zone.py SORTIE_DOSSIER PBR_DOSSIER [largeur] [echantillons] [u0 u1]
+u0 u1 : ne calcule qu'une tranche d'azimut (0 à 1), écrite dans zone_part.exr
 Repère : Blender (x, y, z) = jeu (x, -z, y). Azimut u = .5 + atan2(x, -z) / 2pi."""
 import bpy, sys, math, numpy as np
 from mathutils import Vector
@@ -153,8 +154,8 @@ for i in range(34):
 sun = bpy.data.lights.new('s', 'SUN'); sun.energy = 5.2; sun.angle = .01; sun.color = (1, .93, .82); so = bpy.data.objects.new('s', sun); sc.collection.objects.link(so); so.rotation_euler = Vector((.30, -.60, .74)).to_track_quat('Z', 'Y').to_euler()
 w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; bg = next(n for n in w.node_tree.nodes if n.type == 'BACKGROUND'); bg.inputs[0].default_value = (.5, .68, .95, 1); bg.inputs[1].default_value = 1.15
 cd = bpy.data.cameras.new('c'); cd.type = 'PANO'; cd.panorama_type = 'EQUIRECTANGULAR'; cd.clip_end = 20000; co = bpy.data.objects.new('c', cd); co.location = (0, 0, 2.5); co.rotation_euler = (math.pi / 2, 0, 0); sc.collection.objects.link(co); sc.camera = co
-r = sc.render; r.engine = 'CYCLES'; sc.cycles.samples = SPP; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 3; sc.cycles.transparent_max_bounces = 8; r.resolution_x = W; r.resolution_y = W // 2; r.film_transparent = True; r.use_border = True; r.use_crop_to_border = True; r.border_min_x = 0; r.border_max_x = 1; r.border_min_y = (E0 + 90) / 180; r.border_max_y = (E1 + 90) / 180
-vl = sc.view_layers[0]; IS = r.image_settings; IS.media_type = 'IMAGE'; IS.file_format = 'OPEN_EXR'; IS.color_depth = '16'; r.filepath = OUT + '/zone.exr'; bpy.ops.render.render(write_still=True)
+r = sc.render; r.engine = 'CYCLES'; sc.cycles.samples = SPP; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 3; sc.cycles.transparent_max_bounces = 8; r.resolution_x = W; r.resolution_y = W // 2; r.film_transparent = True; r.use_border = True; r.use_crop_to_border = True; U = [float(v) for v in sys.argv[5:7]] or [0, 1]; NOM = 'zone' if len(sys.argv) < 6 else 'zone_part'; r.border_min_x, r.border_max_x = U; r.border_min_y = (E0 + 90) / 180; r.border_max_y = (E1 + 90) / 180
+vl = sc.view_layers[0]; IS = r.image_settings; IS.media_type = 'IMAGE'; IS.file_format = 'OPEN_EXR'; IS.color_depth = '16'; r.filepath = f'{OUT}/{NOM}.exr'; bpy.ops.render.render(write_still=True)
 # seconde passe : distance, pour la brume
 md = bpy.data.materials.new('dist'); md.use_nodes = True; nt = md.node_tree; nt.nodes.clear(); lp = nt.nodes.new('ShaderNodeLightPath'); em = nt.nodes.new('ShaderNodeEmission'); ou = nt.nodes.new('ShaderNodeOutputMaterial'); nt.links.new(lp.outputs['Ray Length'], em.inputs['Strength']); nt.links.new(em.outputs[0], ou.inputs[0])
-vl.material_override = md; sc.cycles.samples = 4; sc.cycles.use_denoising = False; IS.color_depth = '32'; r.filepath = OUT + '/zone_z.exr'; bpy.ops.render.render(write_still=True); print('FINI')
+vl.material_override = md; sc.cycles.samples = 4; sc.cycles.use_denoising = False; IS.color_depth = '32'; r.filepath = f'{OUT}/{NOM}_z.exr'; bpy.ops.render.render(write_still=True); print('FINI')

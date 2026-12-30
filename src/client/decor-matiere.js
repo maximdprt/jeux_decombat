@@ -44,8 +44,7 @@ export function brancher(m, U, o = {}) {
       vPm = (modelMatrix * pmW).xyz; vNm = normalize(mat3(modelMatrix) * nmW);
       #include <project_vertex>`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPm;varying vec3 vNm;\n' + (o.leger ? '#define LEGER\n' : '') + GLSL_VOL).replace('#include <aomap_fragment>', 'float aoM = 1.;\n' + (o.ao ? 'aoM = vColor.r; ' : '') + GLSL_LUM);
-    if (o.ao) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '');
-    if (o.translucide) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\n reflectedLight.directDiffuse += directionalLights.length() > 0 ? .0 * diffuseColor.rgb : vec3(0.);'); };
+    if (o.ao) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', ''); };
   m.customProgramCacheKey = () => 'lie' + JSON.stringify(o); m.needsUpdate = true; return m;
 }
 
@@ -57,7 +56,7 @@ vec3 cielDir(vec3 d, float lod){ float e = degrees(asin(clamp(d.y, -1., 1.))); v
 vec3 reflet(vec3 p, vec3 d, float ru){ float t = 1e4; vec3 nh = vec3(0.); vec3 id = 1. / (d + vec3(equal(d, vec3(0.))) * 1e-5); int bh = -1;
   for (int i = 0; i < NBV; i++) { vec3 a = (uBmin[i].xyz - p) * id, b = (uBmax[i].xyz - p) * id, lo = min(a, b), hi = max(a, b); float n = max(lo.x, max(lo.y, lo.z)), f = min(hi.x, min(hi.y, hi.z)); if (n > .02 && n < f && n < t) { t = n; nh = -sign(d) * step(lo.yzx, lo.xyz) * step(lo.zxy, lo.xyz); bh = i; } }
   float fl = ru * 5.5; vec3 c; if (bh < 0) c = cielDir(d, 2. + fl * 1.6);
-  else { vec3 h = p + d * t; c = uBmin[bh].w * vec3(1., .98, .95) * (volLum(h + nh * .4) * .30 + volVis(h + nh * .4).g * uBas * 2.); c *= 1. - .25 * step(.94, fract(h.y * .28)); }
+  else { vec3 h = p + d * t; c = uBmin[bh].w * vec3(1., .98, .95) * (volLum(h + nh * .4) * .24 + volVis(h + nh * .4).g * uBas * 3.4); c *= 1. - .25 * step(.94, fract(h.y * .28)); }
   vec3 e = vec3(0.);
   for (int i = 0; i < NRV; i++) { vec3 u = uRu[i].xyz, v = uRv[i].xyz, n = cross(u, v); float dn = dot(d, n); if (dn > -.001) continue; float k = dot(uRo[i].xyz - p, n) / dn; if (k < 0. || k > t + .45) continue; vec3 q = p + d * k - uRo[i].xyz; float hw = uRu[i].w, hh = uRv[i].w, x = dot(q, u), y = dot(q, v), bl = .015 + ru * (.08 + k * .13), by = bl * 5.5;
     float m = smoothstep(-bl, bl, hw - abs(x)) * smoothstep(-by, by, hh - abs(y)); m *= min(1., hh * 2. / by); if (m < .004) continue; vec3 col = uRc[i].rgb;
@@ -65,7 +64,6 @@ vec3 reflet(vec3 p, vec3 d, float ru){ float t = 1e4; vec3 nh = vec3(0.); vec3 i
     e += col * m; }
   return c + e; }
 `;
-const FAUSSE = { value: null };
 /* o : c, n, arm (textures), c2/n2/arm2 (seconde matière du sol), ech (mètres par répétition), pan [l, h] taille de panneau en mètres,
    drapeaux : joint, trous, coulure, mouille (0-1), sol ('ville' | 'zone'), leger, reflet, relief, metal, teinte */
 export function matiere(U, o) {
@@ -94,7 +92,7 @@ export function matiere(U, o) {
       vec2 onde(vec2 p, float e, float dec){ vec2 c = floor(p * e), f = fract(p * e) - .5; vec2 h = hh2(c + dec); f -= (h - .5) * .5; float t = fract(uT * .9 + h.x * 7.), d = length(f), k = sin((d - t * .42) * 62.) * smoothstep(.07, 0., abs(d - t * .42)) * (1. - t) * step(h.y, .55); return f / (d + .001) * k; }` : ''}`);
     f = f.replace('#include <map_fragment>', /* glsl */`
       vec3 Nf = normalize(vNm), aN = abs(Nf), Tm, Bm; vec2 uvM;
-      if (aN.y > .62) { uvM = vec2(vPm.x, -vPm.z); Tm = normalize(vec3(1., 0., 0.) - Nf * Nf.x); Bm = cross(Nf, Tm); } else if (aN.x > aN.z) { uvM = vec2(-vPm.z * sign(Nf.x), vPm.y); Tm = normalize(vec3(0., 0., -sign(Nf.x)) - Nf * -sign(Nf.x) * Nf.z); Bm = cross(Nf, Tm); } else { uvM = vec2(vPm.x * sign(Nf.z), vPm.y); Tm = normalize(vec3(sign(Nf.z), 0., 0.) - Nf * sign(Nf.z) * Nf.x); Bm = cross(Nf, Tm); }
+      if (aN.y > .62) { uvM = vec2(vPm.x, -vPm.z); Tm = normalize(vec3(1., 0., 0.) - Nf * Nf.x); Bm = cross(Nf, Tm); } else if (aN.x > aN.z + .02) { uvM = vec2(-vPm.z * sign(Nf.x), vPm.y); Tm = normalize(vec3(0., 0., -sign(Nf.x)) - Nf * -sign(Nf.x) * Nf.z); Bm = cross(Nf, Tm); } else { uvM = vec2(vPm.x * sign(Nf.z), vPm.y); Tm = normalize(vec3(sign(Nf.z), 0., 0.) - Nf * sign(Nf.z) * Nf.x); Bm = cross(Nf, Tm); }
       float loin = length(vViewPosition), sol = smoothstep(.55, .8, Nf.y); vec4 bL = texture2D(uBruit, uvM * .021 + .13), bM = texture2D(uBruit, uvM * .11), bF = texture2D(uBruit, uvM * .9);
       vec3 cM, aM; vec2 nM; vec2 dec = vec2(0.);
       #if defined(JOINT) && !defined(PASTILLES)
@@ -116,7 +114,7 @@ export function matiere(U, o) {
         cM *= vec3(.215, .22, .235) * (.75 + .6 * bL.g); cM = mix(cM, vec3(.10, .10, .105) * (.8 + .4 * bM.r), ca); float fi = smoothstep(.030, .0, abs(texture2D(uBruit, uvM * .045 + bM.rg * .018).b - .5)) * smoothstep(.5, .62, bL.b); cM *= 1. - .55 * fi * (1. - mr);
         cM = mix(cM, c2, mr); nM = mix(nM * .8, n2 * .5 + pe * .5, mr); aM = mix(aM, a2, mr); aoM = aM.r * (1. - .5 * j * mr); ruM = mix(aM.g, a2.g, mr); surJoint = j * mr;
         // pluie : film d'eau partout, flaques dans les creux et le long des bordures
-        float creux = bL.a * .75 + texture2D(uBruit, vPm.xz * .052 + .4).g * .45 + .16 * exp(-abs(r + .25) * 1.4) - .06 * mr; creux += (bF.g - .5) * .014 + (bM.r - .5) * .05; eau = smoothstep(.60, .69, creux); float film = .55 + .45 * smoothstep(.35, .65, creux); film *= smoothstep(.12, .5, volVis(vPm + vec3(0., .4, 0.)).r); eau *= smoothstep(.10, .45, volVis(vPm + vec3(0., .4, 0.)).r);
+        float creux = bL.a * .75 + texture2D(uBruit, vPm.xz * .052 + .4).g * .45 + .16 * exp(-abs(r + .25) * 1.4) - .06 * mr; creux += ((bF.g - .5) * .012 + (bM.r - .5) * .05) * smoothstep(26., 5., loin); eau = smoothstep(.60, .69, creux); float film = .55 + .45 * smoothstep(.35, .65, creux); film *= smoothstep(.12, .5, volVis(vPm + vec3(0., .4, 0.)).r); eau *= smoothstep(.10, .45, volVis(vPm + vec3(0., .4, 0.)).r);
         cM *= mix(1., .58, film); ruM = mix(clamp(ruM * .9, .45, .9), .23 + .16 * bM.g + .10 * mr * bF.r, film); ruM = mix(ruM, .035, eau); nM *= mix(1., .55, film); nM *= 1. - .97 * eau; cM *= 1. - .30 * eau; aoM = mix(aoM, 1., eau);
         #ifndef LEGER
         if (loin < 22.) { float k = (1. - smoothstep(9., 22., loin)) * (.20 + .8 * eau) * film; vec2 o = onde(vPm.xz, 2.6, 0.) + onde(vPm.xz + 3.7, 3.9, 9.); nM += vec2(o.x, -o.y) * .20 * k; }
@@ -157,7 +155,7 @@ export function matiere(U, o) {
       .replace('#include <normal_fragment_maps>', 'vec3 nn3 = vec3(nM * uRel + nJ, 1.); normal = normalize((viewMatrix * vec4(normalize(Tm * nn3.x + Bm * nn3.y + Nf * nn3.z), 0.)).xyz);')
       .replace('#include <aomap_fragment>', GLSL_LUM);
     if (o.reflet) f = f.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
-      if (material.roughness < .62) { vec3 nr = transformNormalByInverseViewMatrix(geometryNormal, viewMatrix), vr = transformDirectionByInverseViewMatrix(geometryViewDir, viewMatrix); nr = normalize(nr + (texture2D(uBruit, vPm.xz * 5.3).rgb - .5).xzy * vec3(1., .0, 1.) * material.roughness * .62); vec3 rd = reflect(-vr, nr); rd.y = max(rd.y, .015); vec3 rr = reflet(vPm + vec3(0., .02, 0.), normalize(rd), material.roughness); radiance = mix(rr, radiance * volVis(vPm + vec3(0., .4, 0.)).r, smoothstep(.45, .62, material.roughness)); } else radiance *= volVis(vPm + vec3(0., .4, 0.)).r;`);
+      if (material.roughness < .62) { vec3 nr = transformNormalByInverseViewMatrix(geometryNormal, viewMatrix), vr = transformDirectionByInverseViewMatrix(geometryViewDir, viewMatrix); nr = normalize(nr + (texture2D(uBruit, vPm.xz * 5.3).rgb - .5).xzy * vec3(1., .0, 1.) * material.roughness * .42 * smoothstep(34., 5., loin)); vec3 rd = reflect(-vr, nr); rd.y = max(rd.y, .015); vec3 rr = reflet(vPm + vec3(0., .02, 0.), normalize(rd), material.roughness); radiance = mix(rr, radiance * volVis(vPm + vec3(0., .4, 0.)).r, smoothstep(.45, .62, material.roughness)); } else radiance *= volVis(vPm + vec3(0., .4, 0.)).r;`);
     sh.fragmentShader = f; };
   const cle = JSON.stringify([D, o.sol, o.nbv, o.nrv]); m.customProgramCacheKey = () => 'mat' + cle; return m;
 }
