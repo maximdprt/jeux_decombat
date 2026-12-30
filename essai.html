@@ -1,7 +1,0 @@
-<!doctype html><body style="margin:0;background:#667"><canvas id=c></canvas><script type="module">
-import * as T from 'three'; import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'; import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import { BrasV2, POSES } from '/src/client/bras.js';
-const r=new T.WebGLRenderer({canvas:c,antialias:true,preserveDrawingBuffer:true}); r.setSize(1200,800); r.toneMapping=T.AgXToneMapping; r.toneMappingExposure=1.25; const s=new T.Scene(); s.background=new T.Color(0x6a7078); s.environment=new T.PMREMGenerator(r).fromScene(new RoomEnvironment(),.04).texture; s.environmentIntensity=.55; const l=new T.DirectionalLight(0xfff0e0,3);l.position.set(-1.4,2.4,1.2);s.add(l); const l2=new T.DirectionalLight(0x9bdcff,1.2);l2.position.set(1,1,-2);s.add(l2);
-const cam=new T.PerspectiveCamera(40,1.5,.01,10); window.T=T; window.s=s; window.cam=cam; window.r=r; window.BrasV2=BrasV2; window.POSES=POSES;
-window.vue=(p,q)=>{cam.position.set(...p);cam.lookAt(...q);cam.updateMatrixWorld();r.render(s,cam);}; window.pret=true;
-</script>
