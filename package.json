@@ -1,0 +1,35 @@
+{
+  "name": "reyn",
+  "version": "1.0.0",
+  "description": "REYN, jeu de combat FPS",
+  "main": "index.js",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "dev": "vite",
+    "build": "vite build",
+    "un-fichier": "vite build && node outils/un-fichier.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/maximdprt/jeux_decombat.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/maximdprt/jeux_decombat/issues"
+  },
+  "homepage": "https://github.com/maximdprt/jeux_decombat#readme",
+  "dependencies": {
+    "three": "^0.180.0",
+    "three-mesh-bvh": "^0.10.1"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1",
+    "vite": "^8.4.6"
+  },
+  "type": "module"
+}

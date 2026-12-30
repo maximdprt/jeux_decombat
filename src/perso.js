@@ -1,0 +1,90 @@
+// Personnages : volume sculpté depuis les planches, peau projetée depuis ces mêmes images, gestes calculés.
+import * as T from 'three';
+/** dans la version en un seul fichier, les données sont déjà dans la page */
+export const lien = n => globalThis.__fichiers?.[n] ?? `perso/${n}`;
+const TY = { f4: Float32Array, u4: Uint32Array, u1: Uint8Array };
+export async function chargerBin(nom) {
+  const [j, b] = await Promise.all([fetch(lien(nom + '.json')).then(r => r.json()), fetch(lien(nom + '.bin')).then(r => r.arrayBuffer())]);
+  const a = {}; for (const [k, d] of Object.entries(j.attributs)) a[k] = { t: new TY[d.t](b, d.debut, d.n), pas: d.pas }; return { a, os: j.os };
+}
+export async function chargerPerso(nom) {
+  const [{ a, os }, tex] = await Promise.all([chargerBin(nom), new T.TextureLoader().loadAsync(lien(nom + '.webp'))]);
+  tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
+  const g = new T.BufferGeometry(); for (const [n, k] of [['position', 'pos'], ['normal', 'nor'], ['uv', 'uvf'], ['uvb', 'uvb'], ['uvs', 'uvs'], ['vue', 'vue'], ['skinWeight', 'jw']]) g.setAttribute(n, new T.BufferAttribute(a[k].t, a[k].pas));
+  g.setAttribute('skinIndex', new T.BufferAttribute(new Uint16Array(a.ji.t), 4)); g.setAttribute('norRepos', g.attributes.normal.clone()); g.setIndex(new T.BufferAttribute(a.idx.t, 1));
+  const m = new T.MeshStandardMaterial({ map: tex, roughness: .78, metalness: 0, envMapIntensity: .9 });
+  m.onBeforeCompile = s => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 uvb;attribute vec2 uvs;attribute float vue;attribute vec3 norRepos;varying vec2 vB;varying vec2 vS;varying vec3 vP;').replace('#include <begin_vertex>', `#include <begin_vertex>
+ vB=uvb;vS=uvs; float f=pow(max(norRepos.z+.10,0.),3.),d=pow(max(-norRepos.z+.10,0.),3.),c=pow(abs(norRepos.x),3.)*1.6*vue; vP=vec3(f,d,c)/(f+d+c+1e-5);`);
+    s.fragmentShader = s.fragmentShader.replace('#include <map_pars_fragment>', `#include <map_pars_fragment>
+varying vec2 vB;varying vec2 vS;varying vec3 vP;
+vec3 peau(){vec3 w=pow(vP,vec3(2.5));w/=w.x+w.y+w.z+1e-5;return texture2D(map,vMapUv).rgb*w.x+texture2D(map,vB).rgb*w.y+texture2D(map,vS).rgb*w.z;}
+float relief(vec3 c){return dot(c,vec3(.3,.6,.1));}`)
+      .replace('#include <map_fragment>', 'vec3 pe=peau(); diffuseColor.rgb*=pe*1.12;')
+      .replace('#include <roughnessmap_fragment>', 'float lu=relief(pe); float roughnessFactor=roughness-smoothstep(.02,.22,max(pe.r-pe.g,0.))*.22;')
+      .replace('#include <normal_fragment_maps>', `{float h=relief(pe)*.009;vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);vec3 r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec3 gr=sign(dt)*(dFdx(h)*r1+dFdy(h)*r2);normal=normalize(abs(dt)*normal-gr);}`);
+  };
+  return { g, m, os };
+}
+
+const X = new T.Vector3(1, 0, 0), Y = new T.Vector3(0, 1, 0), Z = new T.Vector3(0, 0, 1);
+const a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), d = new T.Vector3(), q1 = new T.Quaternion(), q2 = new T.Quaternion(), m1 = new T.Matrix4(), m2 = new T.Matrix4();
+function base(m, dir, pole) { const y = dir.clone().normalize(), x = pole.clone().cross(y).normalize(), z = x.clone().cross(y); return m.makeBasis(x, y, z); }
+const lisse = (v, c, k, dt) => v + (c - v) * (1 - Math.exp(-k * dt));
+
+export class Perso {
+  constructor(tpl, fusil) {
+    this.groupe = new T.Group(); this.os = {}; const noms = Object.keys(tpl.os), bones = noms.map(n => { const o = new T.Bone(); o.name = n; this.os[n] = o; return o; });
+    this.repos = {}; for (const n of noms) { const { parent, p } = tpl.os[n]; this.repos[n] = new T.Vector3(...p); if (parent) { const q = tpl.os[parent].p; this.os[n].position.set(p[0] - q[0], p[1] - q[1], p[2] - q[2]); this.os[parent].add(this.os[n]); } else this.os[n].position.set(...p); }
+    this.pivot = new T.Group(); this.pivot.add(this.os.bassin); this.groupe.add(this.pivot); this.groupe.updateMatrixWorld(true);
+    this.mesh = new T.SkinnedMesh(tpl.g, tpl.m); this.mesh.bind(new T.Skeleton(bones)); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.pivot.add(this.mesh);
+    this.hBassin = tpl.os.bassin.p[1]; this.zBassin = tpl.os.bassin.p[2];
+    this.porte = new T.Group(); this.os.buste.add(this.porte); if (fusil) { this.fusil = fusil; this.porte.add(fusil); }
+    this.phase = Math.random(); this.k = { vx: 0, vz: 0, bas: 0, glisse: 0, air: 0, vise: 0, recul: 0, touche: 0 }; this.mort = 0; this.t = Math.random() * 9;
+  }
+  /** plie un membre à deux os pour que son bout arrive sur la cible (repère du groupe) */
+  membre(h, m, bout, cible, pole) {
+    const inv = m2.copy(this.groupe.matrixWorld).invert(), H = this.os[h], M = this.os[m]; H.parent.updateWorldMatrix(true, false);
+    const A = a.setFromMatrixPosition(H.parent.matrixWorld).clone(); A.copy(H.position).applyMatrix4(H.parent.matrixWorld).applyMatrix4(inv);
+    const r0 = this.repos[h], r1 = this.repos[m], r2 = this.repos[bout], l1 = r1.distanceTo(r0), l2 = r2.distanceTo(r1);
+    const D = cible.clone().sub(A); let L = Math.min(D.length(), (l1 + l2) * .995); D.normalize(); const co = (l1 * l1 + L * L - l2 * l2) / (2 * l1 * L), ang = Math.acos(Math.max(-1, Math.min(1, co)));
+    const p = pole.clone().addScaledVector(D, -pole.dot(D)).normalize(), E = A.clone().addScaledVector(D, Math.cos(ang) * l1).addScaledVector(p, Math.sin(ang) * l1), F = A.clone().addScaledVector(D, L);
+    const oriente = (os, d0, d1, p0) => { base(m1, d0, p0); q1.setFromRotationMatrix(m1); base(m1, d1, p); q2.setFromRotationMatrix(m1).multiply(q1.invert()); const w = this.groupe.getWorldQuaternion(new T.Quaternion()).multiply(q2); os.quaternion.copy(os.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(w)); os.updateWorldMatrix(false, false); };
+    const p0 = h.startsWith('cuisse') ? Z : new T.Vector3(h.endsWith('D') ? -.5 : .5, 0, -1).normalize();
+    oriente(H, r1.clone().sub(r0), E.clone().sub(A), p0); oriente(M, r2.clone().sub(r1), F.clone().sub(E), p0);
+  }
+  /** e : vitesse locale (vx droite du perso, vz avant), sol, bas, glisse, vise, hauteur du regard */
+  maj(dt, e) {
+    const k = this.k, o = this.os; this.t += dt; k.vx = lisse(k.vx, e.vx, 9, dt); k.vz = lisse(k.vz, e.vz, 9, dt); k.bas = lisse(k.bas, e.bas ? 1 : 0, 11, dt); k.glisse = lisse(k.glisse, e.glisse ? 1 : 0, 13, dt); k.air = lisse(k.air, e.sol ? 0 : 1, 12, dt); k.vise = lisse(k.vise, e.vise ? 1 : 0, 9, dt); k.recul = lisse(k.recul, 0, 16, dt); k.touche = lisse(k.touche, 0, 9, dt);
+    this.mort = e.mort ? Math.min(1, this.mort + dt * 1.7) : 0;
+    const v = Math.hypot(k.vx, k.vz), cad = v < .2 ? 0 : .95 + v * .115, cyc = cad ? v / cad : 0; this.phase = (this.phase + cad * dt) % 1; const m = Math.min(1, v / 1.2), course = Math.min(1, Math.max(0, (v - 3.5) / 3.5));
+    const dx = v > .05 ? k.vx / v : 0, dz = v > .05 ? k.vz / v : 1, ph = this.phase * Math.PI * 2;
+    const chute = this.mort ? 1 - (1 - this.mort) ** 2.5 : 0;
+    const hb = this.hBassin - .045 - k.bas * .30 - k.glisse * .22 - Math.abs(Math.cos(ph)) * .055 * m * (1 - k.glisse) - k.air * .02 + Math.sin(this.t * 1.7) * .004;
+    this.pivot.rotation.set(-chute * 1.45, 0, chute * .18); this.pivot.position.set(0, chute * .16, chute * -.05);
+    o.bassin.position.set(Math.sin(ph) * .018 * m, hb, this.zBassin);
+    o.bassin.rotation.set(.05 + course * .16 * dz - k.glisse * .55 + k.bas * .12, Math.sin(ph) * .13 * m * dz, Math.cos(ph) * .03 * m - dx * .05 * m);
+    const bx = o.bassin.rotation.x, by = o.bassin.rotation.y; o.ventre.rotation.set(.03 + course * .05 + k.bas * .12 + k.glisse * .22, -by * .8 - .10, 0);
+    o.buste.rotation.set(-bx * .75 + e.regard * -.35 + Math.sin(this.t * 1.7) * .008 + k.touche * -.18 + k.bas * .05, -by * .7 - .14, k.touche * .10); o.tete.rotation.set(-.02 - e.regard * .5 - bx * .2 + k.touche * -.15 + k.vise * .04, .22, -k.vise * .06);
+    this.groupe.updateMatrixWorld(true);
+    // jambes : le pied d'appui reste planté pendant que le corps avance
+    for (const [s, dec] of [['D', 0], ['G', .5]]) {
+      const cote = s === 'D' ? -1 : 1, f = (this.phase + dec) % 1, app = .60 - course * .22, pas = Math.min(cyc * app, 1.05) * m; let av, y, pied;
+      if (f < app) { const u = f / app; av = .5 - u; y = 0; pied = u > .7 ? (u - .7) * 2.0 * m : u < .15 ? -(.15 - u) * 2 * m : 0; } else { const u = (f - app) / (1 - app), w = u * u * (3 - 2 * u); av = -.5 + w; y = Math.sin(u * Math.PI) * (.10 + course * .26) * m; pied = Math.sin((1 - u) * Math.PI * .9) * .8 * (.3 + course) * m; }
+      const r = this.repos['pied' + s], cible = c.set(r.x * (.86 + k.bas * .3) + dx * av * pas, r.y + y, r.z + dz * av * pas - (1 - m) * cote * .13 + k.bas * cote * -.10).clone();
+      if (k.air > .01) cible.lerp(d.set(r.x * .8, r.y + .22 + (s === 'D' ? .16 : 0), r.z + (s === 'D' ? .16 : -.30)), k.air);
+      if (k.glisse > .01) cible.lerp(d.set(r.x * .7, r.y + (s === 'D' ? .06 : .02), r.z + (s === 'D' ? .84 : .36)), k.glisse);
+      if (chute) cible.lerp(d.set(r.x * 1.3, r.y + .04, r.z + (s === 'D' ? .12 : .02)), chute);
+      this.membre('cuisse' + s, 'tibia' + s, 'pied' + s, cible.applyMatrix4(chute ? m1.makeRotationFromEuler(this.pivot.rotation).setPosition(this.pivot.position) : m1.identity()), d.set(cote * (.16 + k.bas * .35), chute ? .8 : 0, 1).clone());
+      const F = o['pied' + s]; F.quaternion.copy(F.parent.getWorldQuaternion(q1).invert().multiply(this.pivot.getWorldQuaternion(q2))).multiply(q1.setFromAxisAngle(X, (pied + k.air * .5 - k.glisse * .7) * (1 - chute)));
+    }
+    // fusil : à l'épaule en visée, en travers du torse en course, puis les mains vont le chercher
+    const basse = Math.min(1, course * (1 - k.vise)) * (1 - k.glisse * .6), P = this.porte;
+    P.position.set(-.135 + basse * .06, .055 - basse * .10 + Math.sin(ph * 2) * .012 * m, .36 - basse * .05 - k.recul * .05);
+    P.rotation.set(-e.regard * .65 + .02 - basse * .38 - k.recul * .06, Math.PI + .24 + basse * .42, basse * .12, 'YXZ');
+    if (this.fusil) this.fusil.visible = this.mort < .55; P.updateWorldMatrix(true, true);
+    const inv = new T.Matrix4().copy(this.groupe.matrixWorld).invert(), pt = (x, y, z) => new T.Vector3(x, y, z).applyMatrix4(P.matrixWorld).applyMatrix4(inv);
+    const mou = this.mort > .4 ? (this.mort - .4) / .6 : 0;
+    for (const [s, x, y, z, px] of [["D", .045, -.115, .155, -.75], ["G", -.075, -.105, -.13, .55]]) { let cib = pt(x, y, z); if (mou) cib.lerp(new T.Vector3(this.repos['main' + s].x * 1.7, .95, .1).applyMatrix4(m1.makeRotationFromEuler(this.pivot.rotation)), mou); this.membre('bras' + s, 'avantbras' + s, 'main' + s, cib, new T.Vector3(px, -1, -.25)); o['main' + s].rotation.set(s === 'G' ? -.5 : -.25, 0, s === 'G' ? .5 : -.2); }
+  }
+}

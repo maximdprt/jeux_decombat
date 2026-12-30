@@ -1,0 +1,36 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>REYN</title>
+<style>
+:root{--o:#e8641b;--t:#eef0f1;--d:#9aa1a6}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#0c0e10;color:var(--t);font:500 15px/1.45 "Barlow","Segoe UI",system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%!important;height:100%!important;display:block}
+#hud{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .25s}#hud.on{opacity:1}
+#vie{position:absolute;left:34px;bottom:30px;width:230px}#vie b{font-size:30px;font-weight:600;line-height:1}#vie i{display:block;height:4px;background:#ffffff2e;margin-top:7px}#vie i u{display:block;height:100%;background:var(--t);transition:width .15s}
+#mun{position:absolute;right:34px;bottom:26px;text-align:right}#mun b{font-size:40px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}#mun span{color:var(--d);margin-left:7px}
+#score{position:absolute;top:22px;left:50%;transform:translateX(-50%);font-size:19px;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px #0009}
+#vit{position:absolute;left:50%;bottom:30px;transform:translateX(-50%);font-size:13px;color:#ffffffb0;font-variant-numeric:tabular-nums}
+#vis{position:absolute;left:50%;top:50%;width:0;height:0}#vis i{position:absolute;background:#fff;box-shadow:0 0 2px #000c}
+#touche{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;opacity:0}#touche.t{color:#ff5a3c}
+#mal{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at center,transparent 52%,#8d0f0a99 100%)}
+#dir{position:absolute;left:50%;top:50%;width:230px;height:230px;margin:-115px;opacity:0}#dir:before{content:"";position:absolute;left:50%;top:0;width:62px;height:9px;margin-left:-31px;background:#ff4a32;border-radius:50% 50% 0 0/100% 100% 0 0}
+#info{position:absolute;left:50%;top:64%;transform:translateX(-50%);opacity:0;transition:opacity .2s;font-size:17px;text-shadow:0 1px 4px #000}
+#menu{position:fixed;inset:0;display:flex;align-items:center;background:linear-gradient(90deg,#0b0d0fe8 0,#0b0d0fb8 36%,#0b0d0f10 66%)}#menu.off{display:none}
+#menu section{width:min(430px,92vw);margin-left:clamp(18px,6vw,96px);max-height:96vh;overflow:auto;padding:12px 6px}
+h1{font-size:58px;line-height:1;margin:0 0 4px;letter-spacing:.02em;font-weight:700}p{margin:0 0 20px;color:var(--d)}
+.jeu{display:block;width:100%;text-align:left;border:0;border-left:4px solid var(--o);background:#ffffff14;color:inherit;font:inherit;font-size:19px;padding:13px 16px;margin-bottom:8px;cursor:pointer}.jeu small{display:block;font-size:13px;color:var(--d)}.jeu:hover,.jeu:focus-visible{background:var(--o);outline:0}.jeu:hover small,.jeu:focus-visible small{color:#fff}
+.r{display:grid;grid-template-columns:150px 1fr 48px;gap:10px;align-items:center;margin:9px 0;font-size:14px}.r output{text-align:right;font-variant-numeric:tabular-nums}input[type=range]{accent-color:var(--o);width:100%}select{font:inherit;background:#1b1f22;color:inherit;border:1px solid #ffffff30;padding:5px;grid-column:2/4}
+dl{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:13.5px;margin:18px 0 0;color:var(--d)}dt{color:var(--t)}dd{margin:0}
+#charge{position:fixed;inset:0;display:grid;place-content:center;background:#0c0e10;text-align:center;font-size:18px;padding:20px}#charge.off{display:none}
+</style></head><body>
+<div id="hud"><div id="mal"></div><div id="dir"></div><div id="score"></div><div id="vis"><i></i><i></i><i></i><i></i><i></i></div>
+<svg id="touche" viewBox="0 0 26 26" stroke="currentColor" stroke-width="2.4"><path d="M3 3l6 6M23 3l-6 6M3 23l6-6M23 23l-6-6"/></svg>
+<div id="info"></div><div id="vie"><b>100</b><i><u></u></i></div><div id="vit"></div><div id="mun"><b>28</b><span>AR</span></div></div>
+<div id="menu" class="off"><section><h1>REYN</h1><p>Prototype : Rivet, AR, terrain d'entraînement.</p>
+<button class="jeu" data-mode="cible">Entraînement<small>Rivet bouge mais ne tire pas</small></button>
+<button class="jeu" data-mode="duel">Duel contre Rivet<small>Il riposte, premier à 5</small></button>
+<div class="r" style="margin-top:20px"><label for="sens">Sensibilité</label><input id="sens" type="range" min=".2" max="4" step=".05"><output></output></div>
+<div class="r"><label for="fov">Champ de vision</label><input id="fov" type="range" min="75" max="115" step="1"><output></output></div>
+<div class="r"><label for="son">Volume</label><input id="son" type="range" min="0" max="1" step=".05"><output></output></div>
+<div class="r"><label for="qual">Qualité</label><select id="qual"><option value="haut">Haute</option><option value="moyen">Moyenne</option><option value="bas">Basse</option></select></div>
+<dl><dt>ZQSD</dt><dd>bouger, on court tout seul vers l'avant</dd><dt>Maj</dt><dd>marcher</dd><dt>Espace</dt><dd>sauter, repousser un mur</dd><dt>C ou Ctrl</dt><dd>glisser en courant, s'accroupir à l'arrêt ; rappuyer relève</dd><dt>Z contre un mur</dt><dd>escalader puis rester accroché, S lâche</dd><dt>Clics</dt><dd>gauche tirer, droit viser</dd><dt>R</dt><dd>recharger</dd><dt>Échap</dt><dd>menu</dd></dl></section></div>
+<div id="charge">Chargement…</div>
+<script type="module" src="/src/main.js"></script></body></html>
