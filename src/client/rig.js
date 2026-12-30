@@ -7,7 +7,9 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 export const gltf = new GLTFLoader();
 const texLoader = new THREE.TextureLoader();
 export const loadTex = (u, srgb = true) => new Promise((res, rej) => texLoader.load(u, t => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.flipY = false; res(t); }, undefined, rej));
-export const loadGLB = u => new Promise((res, rej) => gltf.load(u, res, undefined, rej));
+// Version d'essai : l'hébergement ne sert pas les .glb aux visiteurs, ils y sont donc rangés en base64 dans du JSON.
+const enTexte = async u => { const r = await fetch(u + '.json'); if (!r.ok) throw new Error(u); const b = atob((await r.json()).b), o = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) o[i] = b.charCodeAt(i); return gltf.parseAsync(o.buffer, u.slice(0, u.lastIndexOf('/') + 1)); };
+export const loadGLB = u => import.meta.env.VITE_SOLO ? enTexte(u) : new Promise((res, rej) => gltf.load(u, res, undefined, rej));
 
 const cache = new Map(); let rigs2 = null;
 // héros v2 : corps modélisé, trois niveaux de détail, matières PBR séparées (peau/tissu et verre)
