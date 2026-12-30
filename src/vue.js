@@ -1,6 +1,6 @@
 // Vue à la première personne : bras, armes et animations. Tout est en mètres, dans le repère de la caméra (x droite, y haut, -z devant).
 import * as T from 'three';
-import { Bras, lireBin, matiere, geometrie, cadre } from './bras.js';
+import { Bras, lireBin, matiere, geometrie, cadre, texture } from './bras.js';
 const V = (x, y, z) => new T.Vector3(x, y, z), S = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k, cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 class Ressort { constructor(k, c) { this.k = k; this.c = c; this.x = this.v = 0; } maj(but, dt) { const n = Math.ceil(dt * 240); for (let i = 0; i < n; i++) { this.v += ((but - this.x) * this.k - this.v * this.c) * dt / n; this.x += this.v * dt / n; } return this.x; } }
 /** images clés [t, ...valeurs], passage doux de l'une à l'autre */
@@ -12,15 +12,21 @@ const FICHES = [
   { nom: 'pistolet', prise: 'pi', hanche: [.075, -.205, -.370], rh: [.030, .070, -.03], vise: [0, -.1520, -.450], bouche: [0, .135, -.06], course: [[-.04, .0, .04], [-.25, .45, .16]], kick: [.95, 3.2, 2.2], sort: .11, entre: .30 },
   { nom: 'karambit', prise: 'ka', hanche: [.135, -.100, -.340], rh: [0, 0, 0], base: [[-.35, .25, -.9], [-.90, .30, -.05]], sort: .10, entre: .48 },
 ];
-export async function creerVue(env) {
+/** fusil REYN de la nouvelle direction artistique : modèle original (outils/blender/marina/fusil.py), mêmes réglages de jeu que l'AR */
+const REYN = { ...FICHES[0], nom: 'reyn', prise: 're', hanche: [.118, -.142, -.245], rh: [.050, .125, -.040], bouche: [0, .012, -.545] };
+const BRAS_DA = { iris: 'iris', rivet: 'rivet' };
+export async function creerVue(env, da) {
+  const FICHES_ = da ? [REYN, ...FICHES.slice(1)] : FICHES, sansRelief = async n => { const [map, r] = await Promise.all([texture(n + '_c.webp', true), texture(n + '_r.webp')]); return new T.MeshStandardMaterial({ map, roughnessMap: r, aoMap: null, metalness: 0, roughness: 1 }); }, peaux = {};
+  const peauDe = n => peaux[n = BRAS_DA[n] ?? 'reyn'] ??= Promise.all([texture(`armes/bras_${n}_c.webp`, true), texture(`armes/bras_${n}_r.webp`)]);
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(56, 1, .01, 12); scene.environment = env; const soleil = new T.DirectionalLight(0xffe2c0, 2.4); soleil.position.set(-.7, 1.2, .5); scene.add(soleil, soleil.target);
-  const [db, ma, ...fic] = await Promise.all([lireBin('armes/bras.bin'), matiere('armes/bras', { metal: false }), ...FICHES.map(async f => { const d = await lireBin(`armes/${f.nom}.bin`), n = 1 + Math.max(...d.h.p.map(p => p.m)); return { d, m: await Promise.all(Array.from({ length: n }, (_, i) => matiere(`armes/${f.nom}${i}`))) }; })]);
-  ma.normalScale.set(1.1, 1.1); const D = new Bras('D', db, ma), G = new Bras('G', db, ma), corps = new T.Group(); scene.add(corps, D.racine, G.racine);
+  const [db, ma, ...fic] = await Promise.all([lireBin(da ? 'armes/bras_da.bin' : 'armes/bras.bin'), da ? Promise.all([peauDe('iris'), texture('armes/bras_da_n.webp')]).then(([[map, r], normalMap]) => new T.MeshStandardMaterial({ map, roughnessMap: r, normalMap, metalness: 0, roughness: 1 })) : matiere('armes/bras', { metal: false }), ...FICHES_.map(async f => { const d = await lireBin(`armes/${f.nom}.bin`), n = 1 + Math.max(...d.h.p.map(p => p.m)); return { d, m: await Promise.all(Array.from({ length: n }, (_, i) => f.nom === 'reyn' ? sansRelief('armes/reyn') : matiere(`armes/${f.nom}${i}`))) }; })]);
+  ma.normalScale.set(1.1, 1.1); const D = new Bras('D', db, ma), G = new Bras('G', db, ma), corps = new T.Group(); scene.add(corps, D.racine, G.racine); if (da) for (const B of [D, G]) for (const o of B.os.main.children) if (o.isMesh) o.visible = false;
   // --- armes
-  const armes = FICHES.map((f, i) => {
+  const armes = FICHES_.map((f, i) => {
     const g = new T.Group(), P = {}; fic[i].d.h.p.forEach((p, k) => { const geo = geometrie(fic[i].d.t, k); if (f.nom === 'ar' && k === 0) { const q = geo.attributes.position, c = new Float32Array(q.count * 3); for (let j = 0; j < q.count; j++) { const z = q.getZ(j), y = q.getY(j), v = z < -.216 && z > -.461 && y < .0185; c.set(v ? [1.75, 2.0, 1.15] : [1, 1, 1], j * 3); } geo.setAttribute('color', new T.BufferAttribute(c, 3)); } (P[p.g] ??= (() => { const x = new T.Group(); g.add(x); return x; })()).add(new T.Mesh(geo, fic[i].m[p.m])); }); if (f.nom === 'ar') { fic[i].m[0].vertexColors = true; fic[i].m[2].color.set(0x4a4744); } g.visible = false; corps.add(g); let base = null; if (f.base) { const z = V(...f.base[0]).normalize().negate(), y = V(...f.base[1]).negate(); y.addScaledVector(z, -y.dot(z)).normalize(); base = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(y.clone().cross(z), y, z)); } return { ...f, g, P, base };
   });
   for (const a of armes) for (const [c, B] of [['D', D], ['G', G]]) { const q = db.h.prises[`${a.prise}_${c}`]; if (q) a[c] = { M: new T.Matrix4().set(...q.m.flat()), rot: Object.fromEntries(Object.entries(q.rot).map(([k, v]) => [k, new T.Quaternion(...v)])) }; }
+  if (da) { const v = new T.Mesh(new T.PlaneGeometry(.040, .0325), new T.MeshBasicMaterial({ color: 0xc9d6ff, transparent: true, opacity: .13, depthWrite: false, side: 2 })); v.position.set(0, .0772, -.1115); v.renderOrder = 4; armes[0].P.viseur.add(v); }
   // point rouge, éclair de tir
   const rond = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(.25, '#ff5a3a'); g.addColorStop(.45, '#ff200040'); g.addColorStop(1, '#ff000000'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); })();
   const point = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: rond, transparent: true, depthTest: false, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false })); point.renderOrder = 9; scene.add(point);
@@ -54,7 +60,9 @@ export async function creerVue(env) {
   const accroche = decomp(k6([-.17, -.07, -.40], [-.1, 1, .35], [.12, .55, -1]));
   return {
     eventail, nPlumes: 0, scene, cam, bras: { D, G }, armes, corps, e, FICHES,
-    ambiance(en, nuit) { scene.environment = en; scene.environmentIntensity = nuit ? 1.5 : 1.0; soleil.color.set(nuit ? 0x9db4e6 : 0xffe0bd); soleil.intensity = nuit ? 1.1 : 2.4; }, habiller() {},
+    ambiance(en, nuit) { scene.environment = en; scene.environmentIntensity = nuit ? 1.5 : 1.0; soleil.color.set(nuit ? 0x9db4e6 : 0xffe0bd); soleil.intensity = nuit ? 1.1 : 2.4; }, habiller(n) { if (da) peauDe(n).then(([map, r]) => { ma.map = map; ma.roughnessMap = r; }); },
+    /** la lumière du décor, ramenée dans le repère de la caméra */
+    lumiere(cam3, dir, teinte, soleilla, dt) { const q = cam3.quaternion.clone().conjugate(); soleil.position.copy(dir).applyQuaternion(q); soleil.color.copy(teinte); e.lum = (e.lum ?? 1) + ((soleilla ? 1 : 0) - (e.lum ?? 1)) * (1 - Math.exp(-9 * dt)); soleil.intensity = 4.2 * e.lum; scene.environmentRotation.setFromQuaternion(q); scene.environmentIntensity = .95; },
     geste(n) { ge = { g: GESTES[n], n, t: 0 }; e.insp = -1; }, finGeste() { if (ge?.g.tenu) ge.t = Math.max(ge.t, .95); else if (ge) ge = null; }, get enGeste() { return ge?.n; }, get mainsPrises() { return !!ge?.g.deux; }, tirerPlume() { e.reculP = 1; },
     tirer(vide) { const k = armes[e.arme].kick ?? [1, 1, 1]; r.rec.v += k[0] * (1 - e.vise * .45); r.recR.v += k[1] * (1 - e.vise * .62); r.recT.v += (Math.random() - .5) * k[2] * (1 - e.vise * .6); e.feu = .045; e.recul = 1; e.vide = vide; feu.rotation.z = Math.random() * 6; feu.scale.setScalar(.75 + Math.random() * .6); },
     /** 0 : AR, 1 : pistolet, 2 : karambit */

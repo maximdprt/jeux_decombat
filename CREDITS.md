@@ -7,3 +7,6 @@
 - Bras : « Gloves for fps game » par bobeer, Sketchfab, licence CC BY 4.0. Maillage affiné, gants et manches repeints.
 - Textures et ciel de l'arène : [Poly Haven](https://polyhaven.com), licence CC0.
 - Volume de Rivet : tiré des planches du projet avec [TripoSG](https://github.com/VAST-AI-Research/TripoSG), licence MIT.
+- Marina (`?da=marina`) : décor, ciel, textures et fusil REYN originaux, faits par script dans Blender d'après les planches du projet. Aucun modèle de tiers.
+- Volumes d'Iris et de Rivet version Marina : tirés de la planche `03_Agents` avec TripoSG (MIT). Agrandissement de l'image : [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN), licence BSD-3.
+- Police : [Barlow Semi Condensed](https://github.com/jpt/barlow), licence SIL OFL 1.1.
