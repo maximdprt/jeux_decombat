@@ -19,7 +19,8 @@ export async function loadWeapon(id) {
   })());
   return cache.get(id);
 }
-export async function makeWeapon(id) { const w = await loadWeapon(id); const m = new THREE.Mesh(w.geo, w.mat); if (w.action) { const piece = new THREE.Mesh(w.action.geometry, w.action.materials); m.add(piece); } m.castShadow = true; m.userData = { id, muzzle: new THREE.Vector3(...w.info.muzzle), len: w.info.len }; return m; }
+import { armeV2, disponibles } from './armes-v2.js';
+export async function makeWeapon(id, loin = false) { if ((await disponibles()).armes.includes(id)) return armeV2(id, loin); const w = await loadWeapon(id); const m = new THREE.Mesh(w.geo, w.mat); if (w.action) { const piece = new THREE.Mesh(w.action.geometry, w.action.materials); m.add(piece); } m.castShadow = true; m.userData = { id, muzzle: new THREE.Vector3(...w.info.muzzle), len: w.info.len }; return m; }
 
 // ---- bras FPS : la manche reprend l'avant-bras peint du personnage
 const SL = { // coude, poignet (%, vue de face), demi-largeur %, rayon coude/poignet m, main, bracelet

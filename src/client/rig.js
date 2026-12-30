@@ -10,9 +10,19 @@ const texLoader = new THREE.TextureLoader();
 export const loadTex = (u, srgb = true) => new Promise((res, rej) => texLoader.load(u, t => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.flipY = false; res(t); }, undefined, rej));
 export const loadGLB = u => new Promise((res, rej) => gltf.load(u, res, undefined, rej));
 
-const cache = new Map(); let rigs = null;
+const cache = new Map(); let rigs = null, rigs2 = null;
+// héros v2 : corps modélisé, trois niveaux de détail, matières PBR séparées (peau/tissu et verre)
+const V2 = new Set(['Lumen']), U2 = BASE + 'assets/v2/';
+async function loadV2(name) {
+  rigs2 ||= fetch(U2 + 'rigs.json').then(r => r.json());
+  const [a, b, c, map, orm, nor, R] = await Promise.all([0, 1, 2].map(i => loadGLB(`${U2}${name}_${i}.glb`)).concat([loadTex(`${U2}${name}_c.webp`), loadTex(`${U2}${name}_orm.webp`, false), loadTex(`${U2}${name}_n.webp`, false), rigs2]));
+  const geo = g => { const o = {}; g.scene.traverse(m => { if (m.isSkinnedMesh) o[m.name] = m.geometry; }); return o; };
+  return { name, v2: true, scene: a.scene, lods: [geo(a), geo(b), geo(c)], map, orm, nor, rig: R[name] };
+}
+const verre = new THREE.MeshPhysicalMaterial({ color: 0xd8486f, metalness: .55, roughness: .08, transparent: true, opacity: .82, clearcoat: 1, clearcoatRoughness: .04, envMapIntensity: 1.6, side: THREE.DoubleSide });
 export async function loadHero(name) {
   if (cache.has(name)) return cache.get(name);
+  if (V2.has(name)) { const p = loadV2(name); cache.set(name, p); return p; }
   const p = (async () => {
     rigs ||= fetch(BASE + 'assets/perso/rigs.json').then(r => r.json());
     const [g, map, R] = await Promise.all([loadGLB(`${BASE}assets/perso/${name}.glb`), loadTex(`${BASE}assets/perso/${name}.webp`), rigs]);
@@ -21,14 +31,14 @@ export async function loadHero(name) {
   cache.set(name, p); return p;
 }
 
-export function heroMaterial(map, rim = 0x000000, rimPower = 0) {
-  const m = new THREE.MeshStandardMaterial({ map, roughness: .78, metalness: .05, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: .16 });
+export function heroMaterial(map, rim = 0x000000, rimPower = 0, def = null) {
+  const m = def?.v2 ? new THREE.MeshStandardMaterial({ map, aoMap: def.orm, roughnessMap: def.orm, metalnessMap: def.orm, normalMap: def.nor, roughness: 1, metalness: 1, normalScale: new THREE.Vector2(.8, .8), side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ map, roughness: .78, metalness: .05, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: .16 });
   m.userData.rim = { value: new THREE.Color(rim) }; m.userData.rimP = { value: rimPower };
   m.onBeforeCompile = s => {
     s.uniforms.uRim = m.userData.rim; s.uniforms.uRimP = m.userData.rimP;
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uRim; uniform float uRimP;')
       .replace('#include <opaque_fragment>', `float fr=pow(1.-saturate(dot(normalize(vViewPosition),normal)),2.6);
-       outgoingLight+=uRim*fr*uRimP+outgoingLight*smoothstep(.55,.95,fr)*.35;
+       outgoingLight+=uRim*fr*uRimP+outgoingLight*smoothstep(.55,.95,fr)*${def?.v2 ? '.12' : '.35'};
        #include <opaque_fragment>`);
   };
   return m;
@@ -40,13 +50,15 @@ export class Hero {
   constructor(def, opts = {}) {
     this.def = def; this.root = new THREE.Group(); this.inner = new THREE.Group(); this.inner.rotation.y = Math.PI; this.root.add(this.inner);
     const sc = SkeletonUtils.clone(def.scene); this.inner.add(sc);
-    this.mat = heroMaterial(def.map, opts.rim, opts.rimPower ?? 0);
-    sc.traverse(o => { if (o.isSkinnedMesh) { this.mesh = o; o.material = this.mat; o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false; } });
-    this.suit = suit(def,this.mesh);
+    this.mat = heroMaterial(def.map, opts.rim, opts.rimPower ?? 0, def); this.niveaux = [[]]; this.lod = 0;
+    sc.traverse(o => { if (o.isSkinnedMesh) { if (def.v2 && o.name === 'verre') { o.material = verre; o.castShadow = false; } else { this.mesh = o; o.material = this.mat; o.castShadow = true; } o.receiveShadow = !!def.v2; o.frustumCulled = false; this.niveaux[0].push(o); } });
+    if (def.v2) for (const i of [1, 2]) this.niveaux.push(Object.entries(def.lods[i]).map(([k, g]) => { const m = new THREE.SkinnedMesh(g, k === 'verre' ? verre : this.mat); m.bind(this.mesh.skeleton, this.mesh.bindMatrix); m.frustumCulled = false; m.castShadow = k !== 'verre'; m.receiveShadow = true; m.visible = false; this.mesh.parent.add(m); return m; }));
+    else this.suit = suit(def, this.mesh);
     if (opts.outline) {
-      const om = new THREE.MeshBasicMaterial({ color: opts.outline, side: THREE.BackSide });
-      om.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed=position+normal*.011;'); };
-      this.outline = new THREE.SkinnedMesh(this.mesh.geometry, om); this.outline.bind(this.mesh.skeleton, this.mesh.bindMatrix); this.outline.frustumCulled = false; this.mesh.parent.add(this.outline);
+      const om = new THREE.MeshBasicMaterial({ color: opts.outline, side: THREE.BackSide, depthWrite: !def.v2 });
+      om.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed=position+normal*.013;'); };
+      this.outline = new THREE.SkinnedMesh(def.v2 ? def.lods[1].corps : this.mesh.geometry, om); this.outline.bind(this.mesh.skeleton, this.mesh.bindMatrix); this.outline.frustumCulled = false; this.mesh.parent.add(this.outline);
+      if (def.v2) { this.outline.renderOrder = 5; for (const l of this.niveaux) for (const m of l) m.renderOrder = 6; }
     }
     this.b = {}; sc.updateMatrixWorld(true); const inv = sc.matrixWorld.clone().invert();
     const arm = sc.getObjectByName('rig') || sc;
@@ -57,9 +69,13 @@ export class Hero {
     }
     const d = (a, b) => this.b[a].p.distanceTo(this.b[b].p);
     this.len = { arm: d('brasG', 'avantG'), fore: d('avantG', 'mainG'), thigh: d('cuisseG', 'tibiaG'), shin: d('tibiaG', 'piedG') };
+    // doigts : flexion autour de l'axe perpendiculaire à la paume, dans le repère de chaque os
+    this.doigts = []; for (const c of ['G', 'D']) for (const [n, k] of [['doigts', 1], ['bouts', 1.15], ['pouce', .45]]) { const b = this.b[n + c]; if (!b) continue; const paume = V(c === 'G' ? 1 : -1, 0, n === 'pouce' ? -.8 : 0), ax = V().crossVectors(b.dir, paume).normalize().applyQuaternion(b.q.clone().invert()); this.doigts.push([b.o, b.o.quaternion.clone(), ax, k, c]); }
     this.hold = new THREE.Group(); this.inner.add(this.hold); this.phase = Math.random() * 6; this.k = { crouch: 0, slide: 0, air: 0, run: 0, lean: 0, gest: 0, dead: 0, land: 0 };
     this.vis = 1; this.grounded = true; this.ventilation = 0; this.preview = !opts.outline;
   }
+  static oeil = null;
+  niveau() { if (this.niveaux.length < 2) return; const e = Hero.oeil; let n = 0; if (e && !this.preview) { const d = this.root.position.distanceTo(e); n = d < 9 ? 0 : d < 26 ? 1 : 2; if (n < this.lod && d > (this.lod === 1 ? 8 : 24)) n = this.lod; } if (n !== this.lod) { this.lod = n; } this.niveaux.forEach((l, i) => { for (const m of l) m.visible = i === this.lod; }); if (this.vis < 1) for (const l of this.niveaux) for (const m of l) if (m.material === verre) m.visible = false; }
   setWeapon(obj) { this.hold.clear(); if (obj) this.hold.add(obj); this.weapon = obj; }
   _set(n, qModel) { const b = this.b[n]; b.cur.copy(qModel); const p = this.b[b.parent]; b.o.quaternion.copy(p ? q3.copy(p.cur).invert().multiply(qModel) : qModel); }
   _aim(n, dir, twist) { const b = this.b[n]; q1.setFromUnitVectors(b.dir, dir); if (twist) q1.premultiply(twist); q2.copy(q1).multiply(b.q); this._set(n, q2); }
@@ -131,9 +147,11 @@ export class Hero {
     const hd = !this.weapon && g < .01 ? V(0,-1,0) : a3.copy(aim).multiplyScalar(.9).addScaledVector(up, -.2).normalize().clone();
     this._ik('brasG', 'avantG', 'mainG', SR, R.addScaledVector(hd, -.07), this.len.arm, this.len.fore, V(-.7, -1, -.25), hd);
     this._ik('brasD', 'avantD', 'mainD', SL, L.addScaledVector(hd, -.07), this.len.arm, this.len.fore, V(.6, -1, -.1), hd);
+    const serre = this.weapon && this.hold.visible ? 1.15 : .32; for (const [o, q, a, f] of this.doigts) o.quaternion.copy(q).multiply(q1.setFromAxisAngle(a, serre * f));
+    this.niveau();
     // mort : bascule
     this.inner.rotation.x = -k.dead * 1.45; this.inner.position.y = k.dead * .14;
   }
-  setFade(v) { if (this.vis === v) return; this.vis = v; if (this.suit) this.suit.visible = v >= 1; const t = v < 1; if (this.mat.transparent !== t) { this.mat.transparent = t; this.mat.needsUpdate = true; } this.mat.opacity = v; if (this.outline) this.outline.visible = !t; this.mesh.castShadow = !t; this.root.visible = v > .01; }
+  setFade(v) { if (this.vis === v) return; this.vis = v; if (this.suit) this.suit.visible = v >= 1; const t = v < 1; if (this.mat.transparent !== t) { this.mat.transparent = t; this.mat.needsUpdate = true; } this.mat.opacity = v; if (this.outline) this.outline.visible = !t; for (const l of this.niveaux) for (const m of l) m.castShadow = !t && m.material !== verre; this.root.visible = v > .01; }
   dispose() { this.suit?.material.dispose(); this.mat.dispose(); this.outline?.material.dispose(); this.root.removeFromParent(); }
 }
