@@ -1,3 +1,5 @@
+> Plan d'origine, issu des 50 questions. Les fiches de pouvoirs reçues ensuite l'ont complété : `src/sim/data.js` et `README.md` font foi.
+
 # REYN : plan du jeu
 
 FPS futuriste en ligne, dans le navigateur : les mouvements d'Apex, des personnages à sorts façon Valorant.
