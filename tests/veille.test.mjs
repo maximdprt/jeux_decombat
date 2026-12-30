@@ -12,3 +12,7 @@ test('hôte muet : coupé vite en jeu, toléré pendant que sa carte se construi
   c.message('debut'); assert.equal(muet(c, 30), 0, 'revanche');
   assert.ok(muet(c, 200) > 0, 'jamais d’attente sans fin');
 });
+test('lien : un message arrivé avant l’écoute est gardé, dans l’ordre', async () => {
+  const { Boite } = await import('../src/client/boite.js'), b = new Boite(), l = [];
+  b.recevoir('bonjour'); b.recevoir('choix'); b.onmsg = m => l.push(m); b.recevoir('etat'); assert.deepEqual(l, ['bonjour', 'choix', 'etat']);
+});

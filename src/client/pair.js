@@ -1,11 +1,12 @@
 // Mise en relation par PeerJS, pour un hébergement sans serveur (GitHub Pages). Le jeu passe toujours en direct entre joueurs.
 import { Peer } from 'peerjs';
 import { PAIR } from './net.js';
+import { Boite } from './boite.js';
 const PRE = 'reyn-jeu-v1-', NB = 12, ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', loc = PAIR, OPT = loc ? { host: 'localhost', port: +loc, path: '/', config: { iceServers: [] } } : {};
 const INDISPO = 'Le service de mise en relation ne répond pas. Réessaie dans un instant.';
 const ouvrir = id => new Promise((ok, non) => { const p = id ? new Peer(id, OPT) : new Peer(OPT), t = setTimeout(() => { p.destroy(); non(new Error(INDISPO)); }, 12000); p.once('open', () => { clearTimeout(t); ok(p); }); p.once('error', e => { clearTimeout(t); p.destroy(); non(Object.assign(new Error(INDISPO), { type: e.type })); }); });
-class Lien { constructor() { this.type = 'direct'; this.c = {}; this.onmsg = this.onclose = this.onopen = () => { }; }
-  brancher(c, k) { this.c[k] = c; const ok = () => { if (this.c.sur?.open && this.c.vite?.open && !this.pret) { this.pret = true; this.onopen(); } }; c.on('data', m => this.onmsg(m)); c.on('close', () => this._fin()); c.on('error', () => this._fin()); c.on('open', ok); ok(); }
+class Lien extends Boite { constructor() { super(); this.type = 'direct'; this.c = {}; this.onclose = this.onopen = () => { }; }
+  brancher(c, k) { this.c[k] = c; const ok = () => { if (this.c.sur?.open && this.c.vite?.open && !this.pret) { this.pret = true; this.onopen(); } }; c.on('data', m => this.recevoir(m)); c.on('close', () => this._fin()); c.on('error', () => this._fin()); c.on('open', ok); ok(); }
   envoyer(m, vite) { const c = vite ? this.c.vite : this.c.sur; if (!c?.open || (vite && (c.dataChannel?.bufferedAmount || 0) > 60000)) return; c.send(m); }
   _fin() { if (!this.fini) { this.fini = true; this.onclose(); } } fermer() { this.fini = true; for (const c of Object.values(this.c)) c.close(); this.pair?.destroy(); } }
 export class Hote { static async creer(info, prive, onlien) { const h = new Hote(); Object.assign(h, { info, prive, onlien, l: new Map() }); for (let i = 0; i < 5 && !h.p; i++) { h.code = Array.from({ length: 5 }, () => ALPHA[Math.floor(Math.random() * ALPHA.length)]).join(''); try { h.p = await ouvrir(PRE + h.code); } catch (e) { if (e.type !== 'unavailable-id') throw e; } } if (!h.p) throw new Error(INDISPO); h.p.on('connection', c => h.accueillir(c)); h.p.on('disconnected', () => { if (!h.fini) setTimeout(() => !h.fini && h.p.reconnect(), 1500); }); h.p.on('error', () => { }); if (!prive) h.publier(); return h; }
